@@ -17,7 +17,7 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {
 }
 
 pub fn list_active_visual_processes() -> Result<Vec<ActiveVisualProcessInfo>, VisualError> {
-    Ok(vec![])
+    super::list_processes_from_ps()
 }
 
 pub fn capture_display(request: &VisualCaptureRequest) -> Result<VisualCaptureReport, VisualError> {

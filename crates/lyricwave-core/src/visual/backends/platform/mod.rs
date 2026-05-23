@@ -285,6 +285,43 @@ fn matched_processes_for_scope(scope: &VisualScope) -> Vec<String> {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn list_processes_from_ps() -> Result<Vec<ActiveVisualProcessInfo>, VisualError> {
+    let output = Command::new("ps")
+        .args(["-axo", "pid=,comm="])
+        .output()
+        .map_err(|err| VisualError::Message(format!("failed to list processes with ps: {err}")))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(VisualError::Message(if stderr.is_empty() {
+            format!("ps exited with status {}", output.status)
+        } else {
+            stderr
+        }));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Ok(stdout
+        .lines()
+        .filter_map(parse_ps_process_line)
+        .take(512)
+        .collect())
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn parse_ps_process_line(line: &str) -> Option<ActiveVisualProcessInfo> {
+    let trimmed = line.trim();
+    let (pid, command) = trimmed.split_once(char::is_whitespace)?;
+    let pid = pid.trim().parse().ok()?;
+    let name = std::path::Path::new(command.trim())
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| command.trim())
+        .to_string();
+    (!name.is_empty()).then_some(ActiveVisualProcessInfo { pid, name })
+}
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -309,6 +346,16 @@ mod tests {
             VisualProcessSelector::NameContains("Chrome".to_string()),
         ]));
         assert_eq!(matched, vec!["pid:42", "name:*Chrome*"]);
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn parses_ps_process_lines() {
+        let parsed =
+            parse_ps_process_line(" 123 /Applications/Terminal.app/Contents/MacOS/Terminal")
+                .expect("valid ps line");
+        assert_eq!(parsed.pid, 123);
+        assert_eq!(parsed.name, "Terminal");
     }
 }
 
