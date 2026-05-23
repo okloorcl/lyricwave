@@ -411,6 +411,9 @@ pub enum PipelineCommands {
         /// Which text to write to subtitle/lyrics files.
         #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
         subtitle_text: SubtitleTextArg,
+        /// Optional JSON output path for transcript timeline events.
+        #[arg(long)]
+        event_out: Option<PathBuf>,
     },
     /// End-to-end one-shot flow: capture system audio, transcribe, then translate.
     RunOnce {
@@ -470,6 +473,9 @@ pub enum PipelineCommands {
         /// Which text to write to subtitle/lyrics files.
         #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
         subtitle_text: SubtitleTextArg,
+        /// Optional JSON output path for transcript timeline events.
+        #[arg(long)]
+        event_out: Option<PathBuf>,
     },
 }
 

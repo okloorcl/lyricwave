@@ -235,6 +235,7 @@ fn run() -> Result<()> {
                 subtitle_out,
                 subtitle_format,
                 subtitle_text,
+                event_out,
             } => commands::pipeline::asr_file(
                 &audio,
                 cfg.values.asr_provider.as_deref().unwrap_or(&asr_provider),
@@ -252,6 +253,7 @@ fn run() -> Result<()> {
                 subtitle_out.as_ref(),
                 subtitle_format.into(),
                 subtitle_text.into(),
+                event_out.as_ref(),
             )?,
             PipelineCommands::RunOnce {
                 seconds,
@@ -275,6 +277,7 @@ fn run() -> Result<()> {
                 subtitle_out,
                 subtitle_format,
                 subtitle_text,
+                event_out,
             } => {
                 let backend = build_backend(&cli.audio_backend)?;
                 commands::pipeline::run_once(
@@ -303,6 +306,7 @@ fn run() -> Result<()> {
                     subtitle_out.as_ref(),
                     subtitle_format.into(),
                     subtitle_text.into(),
+                    event_out.as_ref(),
                 )?
             }
         },

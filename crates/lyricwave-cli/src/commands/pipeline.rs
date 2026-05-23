@@ -55,6 +55,7 @@ pub fn asr_file(
     subtitle_out: Option<&PathBuf>,
     subtitle_format: SubtitleFormat,
     subtitle_text: SubtitleText,
+    event_out: Option<&PathBuf>,
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
@@ -86,18 +87,28 @@ pub fn asr_file(
     println!("source_lang_hint: {source_lang}");
     println!("target_lang: {target_lang}");
 
+    let duration_ms = audio_duration_ms(audio).unwrap_or(default_subtitle_duration_ms());
+    let event = transcript_event(
+        source_text.clone(),
+        translated,
+        source_lang,
+        target_lang,
+        duration_ms,
+    );
+
     if let Some(path) = subtitle_out {
-        let duration_ms = audio_duration_ms(audio).unwrap_or(default_subtitle_duration_ms());
-        let event = transcript_event(
-            source_text.clone(),
-            translated,
-            source_lang,
-            target_lang,
-            duration_ms,
-        );
-        write_subtitles(path, &[event], subtitle_format, subtitle_text)
-            .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
+        write_subtitles(
+            path,
+            std::slice::from_ref(&event),
+            subtitle_format,
+            subtitle_text,
+        )
+        .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
         println!("subtitle_file: {}", path.display());
+    }
+    if let Some(path) = event_out {
+        write_transcript_events(path, std::slice::from_ref(&event))?;
+        println!("event_file: {}", path.display());
     }
     Ok(())
 }
@@ -126,6 +137,7 @@ pub fn run_once(
     subtitle_out: Option<&PathBuf>,
     subtitle_format: SubtitleFormat,
     subtitle_text: SubtitleText,
+    event_out: Option<&PathBuf>,
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
@@ -177,17 +189,28 @@ pub fn run_once(
     let translated = translator
         .translate(&source_text, target_lang)
         .map_err(anyhow::Error::msg)?;
+    let duration_ms = capture_duration_ms(&capture_report);
+    let event = transcript_event(
+        source_text.clone(),
+        Some(translated.clone()),
+        source_lang,
+        target_lang,
+        duration_ms,
+    );
     let subtitle_file = if let Some(path) = subtitle_out {
-        let duration_ms = capture_duration_ms(&capture_report);
-        let event = transcript_event(
-            source_text.clone(),
-            Some(translated.clone()),
-            source_lang,
-            target_lang,
-            duration_ms,
-        );
-        write_subtitles(path, &[event], subtitle_format, subtitle_text)
-            .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
+        write_subtitles(
+            path,
+            std::slice::from_ref(&event),
+            subtitle_format,
+            subtitle_text,
+        )
+        .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
+        Some(path.display().to_string())
+    } else {
+        None
+    };
+    let event_file = if let Some(path) = event_out {
+        write_transcript_events(path, std::slice::from_ref(&event))?;
         Some(path.display().to_string())
     } else {
         None
@@ -197,6 +220,7 @@ pub fn run_once(
         "capture_file": capture_path.display().to_string(),
         "asr_audio_file": asr_audio_path.display().to_string(),
         "subtitle_file": subtitle_file,
+        "event_file": event_file,
         "capture": {
             "samples": capture_report.captured_samples,
             "sample_rate": capture_report.sample_rate,
@@ -263,6 +287,11 @@ fn transcript_event(
     }
 }
 
+fn write_transcript_events(path: &Path, events: &[TranscriptEvent]) -> Result<()> {
+    let text = serde_json::to_string_pretty(events)?;
+    std::fs::write(path, text).with_context(|| format!("failed to write {}", path.display()))
+}
+
 fn capture_duration_ms(report: &lyricwave_core::audio::CaptureReport) -> u64 {
     if report.sample_rate == 0 || report.channels == 0 {
         return default_subtitle_duration_ms();
@@ -287,4 +316,17 @@ fn audio_duration_ms(path: &Path) -> Option<u64> {
 
 fn default_subtitle_duration_ms() -> u64 {
     5_000
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transcript_event_clamps_duration() {
+        let event = transcript_event("hello".to_string(), None, "auto", "zh", 0);
+        assert_eq!(event.start_ms, 0);
+        assert_eq!(event.end_ms, 1);
+        assert_eq!(event.source_text, "hello");
+    }
 }

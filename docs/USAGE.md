@@ -210,7 +210,8 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --asr-provider openai \
   --subtitle-out /tmp/audio.vtt \
   --subtitle-format vtt \
-  --subtitle-text both
+  --subtitle-text both \
+  --event-out /tmp/audio.events.json
 
 DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
   --audio /path/audio.wav \

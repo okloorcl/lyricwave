@@ -237,7 +237,8 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --asr-provider openai \
   --subtitle-out /tmp/audio.srt \
   --subtitle-format srt \
-  --subtitle-text both
+  --subtitle-text both \
+  --event-out /tmp/audio.events.json
 
 # Deepgram ASR
 DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
