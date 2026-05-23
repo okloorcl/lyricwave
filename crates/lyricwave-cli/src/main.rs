@@ -385,6 +385,43 @@ fn run() -> Result<()> {
                     interval_ms,
                 ))?;
             }
+            DaemonCommands::Live {
+                chunk_seconds,
+                count,
+                asr_provider,
+                vibevoice_dir,
+                model_path,
+                python_bin,
+                openai_model,
+                source_lang,
+                target_lang,
+                translator_provider,
+                no_translate,
+                sample_rate,
+                channels,
+                input_device,
+                no_prefer_loopback,
+            } => commands::daemon::live(
+                &cli.audio_backend,
+                chunk_seconds,
+                count,
+                cfg.values.asr_provider.as_deref().unwrap_or(&asr_provider),
+                vibevoice_dir.as_ref().or(cfg.values.vibevoice_dir.as_ref()),
+                cfg.values.model_path.as_deref().unwrap_or(&model_path),
+                cfg.values.python_bin.as_deref().unwrap_or(&python_bin),
+                &openai_model,
+                cfg.values.source_lang.as_deref().unwrap_or(&source_lang),
+                cfg.values.target_lang.as_deref().unwrap_or(&target_lang),
+                cfg.values
+                    .translator_provider
+                    .as_deref()
+                    .unwrap_or(&translator_provider),
+                no_translate,
+                sample_rate.or(cfg.values.sample_rate),
+                channels.or(cfg.values.channels),
+                input_device,
+                !no_prefer_loopback,
+            )?,
         },
         Commands::Visual { command } => match command {
             VisualCommands::Backends => commands::visual::list_backends(),

@@ -1,9 +1,12 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
+use lyricwave_core::audio::{
+    CaptureFormat, CaptureRequest, CaptureScope, CaptureTarget, build_audio_backend,
+};
 use lyricwave_core::pipeline::{
     DaemonEvent, FileAsrBuildContext, LanguageTag, TranscriptEvent, TranslatorBuildContext,
     build_file_asr, build_translator,
@@ -176,6 +179,136 @@ pub async fn serve(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn live(
+    audio_backend_id: &str,
+    chunk_seconds: u32,
+    count: Option<u32>,
+    asr_provider: &str,
+    vibevoice_dir: Option<&PathBuf>,
+    model_path: &str,
+    python_bin: &str,
+    openai_model: &str,
+    source_lang: &str,
+    target_lang: &str,
+    translator_provider: &str,
+    no_translate: bool,
+    sample_rate: Option<u32>,
+    channels: Option<u16>,
+    input_device: Option<String>,
+    prefer_loopback: bool,
+) -> Result<()> {
+    if chunk_seconds == 0 {
+        return Err(anyhow::anyhow!("--chunk-seconds must be greater than 0"));
+    }
+
+    let audio_backend = build_audio_backend(audio_backend_id).map_err(anyhow::Error::msg)?;
+    let asr = build_file_asr(
+        asr_provider,
+        FileAsrBuildContext::from_env(python_bin, vibevoice_dir.cloned(), model_path, openai_model),
+    )
+    .map_err(anyhow::Error::msg)?;
+    let translator = if no_translate {
+        None
+    } else {
+        Some(
+            build_translator(translator_provider, TranslatorBuildContext::from_env())
+                .map_err(anyhow::Error::msg)?,
+        )
+    };
+
+    emit_event(&DaemonEvent::Status {
+        message: format!(
+            "daemon live started: chunk_seconds={chunk_seconds}, backend={}",
+            audio_backend.backend_name()
+        ),
+        emitted_at_ms: DaemonEvent::now_ms(),
+    })?;
+
+    let mut chunk_index = 0u32;
+    loop {
+        if count.is_some_and(|limit| chunk_index >= limit) {
+            break;
+        }
+        chunk_index += 1;
+        let capture_path = temp_live_capture_path(chunk_index);
+        let request = CaptureRequest {
+            scope: CaptureScope::System,
+            target: CaptureTarget::File(capture_path.clone()),
+            duration_secs: Some(chunk_seconds),
+            sample_rate,
+            channels,
+            format: CaptureFormat::Wav,
+            input_device_hint: input_device.clone(),
+            prefer_loopback,
+            stop_flag: None,
+        };
+
+        match audio_backend.capture_blocking(&request) {
+            Ok(report) => emit_event(&DaemonEvent::Status {
+                message: format!(
+                    "captured live chunk {chunk_index}: {} samples @ {}Hz ({} channels)",
+                    report.captured_samples, report.sample_rate, report.channels
+                ),
+                emitted_at_ms: DaemonEvent::now_ms(),
+            })?,
+            Err(err) => {
+                let _ = std::fs::remove_file(&capture_path);
+                emit_event(&DaemonEvent::Error {
+                    message: format!("live capture chunk {chunk_index} failed: {err}"),
+                    emitted_at_ms: DaemonEvent::now_ms(),
+                })?;
+                break;
+            }
+        }
+
+        let transcript = match asr
+            .transcribe_file(&capture_path)
+            .map_err(anyhow::Error::msg)
+            .with_context(|| format!("{} failed for {}", asr.name(), capture_path.display()))
+        {
+            Ok(text) => text,
+            Err(err) => {
+                let _ = std::fs::remove_file(&capture_path);
+                emit_event(&DaemonEvent::Error {
+                    message: err.to_string(),
+                    emitted_at_ms: DaemonEvent::now_ms(),
+                })?;
+                continue;
+            }
+        };
+        let translated_text = match &translator {
+            Some(translator) => Some(
+                translator
+                    .translate(&transcript, target_lang)
+                    .map_err(anyhow::Error::msg)?,
+            ),
+            None => None,
+        };
+        let duration_ms = audio_duration_ms(&capture_path).unwrap_or(chunk_seconds as u64 * 1000);
+        emit_event(&DaemonEvent::Transcript {
+            payload: TranscriptEvent {
+                source_text: transcript,
+                translated_text,
+                source_language: Some(LanguageTag(source_lang.to_string())),
+                target_language: Some(LanguageTag(target_lang.to_string())),
+                start_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000,
+                end_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000 + duration_ms.max(1),
+                is_final: true,
+            },
+            emitted_at_ms: DaemonEvent::now_ms(),
+        })?;
+        let _ = std::fs::remove_file(&capture_path);
+    }
+
+    emit_event(&DaemonEvent::Status {
+        message: "daemon live finished".to_string(),
+        emitted_at_ms: DaemonEvent::now_ms(),
+    })?;
+
+    Ok(())
+}
+
 fn collect_sources(
     text: Vec<String>,
     text_file: Option<&PathBuf>,
@@ -329,4 +462,12 @@ fn audio_duration_ms(path: &Path) -> Option<u64> {
 
 fn default_text_duration_ms() -> u64 {
     1_200
+}
+
+fn temp_live_capture_path(chunk_index: u32) -> PathBuf {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("lyricwave-live-{now_ms}-{chunk_index}.wav"))
 }

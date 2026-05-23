@@ -518,6 +518,45 @@ pub enum DaemonCommands {
         #[arg(long, default_value_t = 1000)]
         interval_ms: u64,
     },
+    /// Capture live system audio in chunks and emit ASR transcript events.
+    Live {
+        /// Seconds per capture chunk before ASR is invoked.
+        #[arg(long, default_value_t = 8)]
+        chunk_seconds: u32,
+        /// Maximum chunks to capture; omit to run until interrupted.
+        #[arg(long)]
+        count: Option<u32>,
+        #[arg(long, default_value = "vibevoice")]
+        asr_provider: String,
+        #[arg(long)]
+        vibevoice_dir: Option<PathBuf>,
+        #[arg(long, default_value = "microsoft/VibeVoice-ASR")]
+        model_path: String,
+        #[arg(long, default_value = "python")]
+        python_bin: String,
+        #[arg(long, default_value = "whisper-1")]
+        openai_model: String,
+        #[arg(long, default_value = "auto")]
+        source_lang: String,
+        #[arg(long, default_value = "zh")]
+        target_lang: String,
+        #[arg(long, default_value = "passthrough")]
+        translator_provider: String,
+        #[arg(long, default_value_t = false)]
+        no_translate: bool,
+        /// Optional target sample rate.
+        #[arg(long)]
+        sample_rate: Option<u32>,
+        /// Optional target channel count.
+        #[arg(long)]
+        channels: Option<u16>,
+        /// Platform input hint (macOS e.g. :0, Linux monitor source, Windows endpoint name).
+        #[arg(long)]
+        input_device: Option<String>,
+        /// Disable loopback-first auto selection.
+        #[arg(long, default_value_t = false)]
+        no_prefer_loopback: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
