@@ -226,6 +226,9 @@ pub enum PluginCommands {
         plugin: String,
         /// Command id from lyricwave-plugin.toml.
         command: String,
+        /// Override command timeout in seconds. Manifest timeout_seconds is used when omitted.
+        #[arg(long)]
+        timeout_seconds: Option<u64>,
         /// Extra arguments appended after manifest args.
         #[arg(trailing_var_arg = true)]
         args: Vec<String>,

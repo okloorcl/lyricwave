@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, ExitStatus};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -21,6 +23,7 @@ struct PluginCommand {
     program: String,
     #[serde(default)]
     args: Vec<String>,
+    timeout_seconds: Option<u64>,
 }
 
 struct DiscoveredPlugin {
@@ -47,9 +50,13 @@ pub fn list(extra_dirs: Vec<PathBuf>) -> Result<()> {
         );
         for command in manifest.commands {
             println!(
-                "  command={} program={} note={}",
+                "  command={} program={} timeout={} note={}",
                 command.id,
                 command.program,
+                command
+                    .timeout_seconds
+                    .map(|seconds| seconds.to_string())
+                    .unwrap_or_else(|| "-".to_string()),
                 command.description.unwrap_or_else(|| "-".to_string())
             );
         }
@@ -61,6 +68,7 @@ pub fn run(
     extra_dirs: Vec<PathBuf>,
     plugin_id: String,
     command_id: String,
+    timeout_seconds: Option<u64>,
     extra_args: Vec<String>,
 ) -> Result<()> {
     let plugins = discover_plugins(&extra_dirs)?;
@@ -93,13 +101,15 @@ pub fn run(
     child.env("LYRICWAVE_PLUGIN_ID", &plugin.manifest.id);
     child.env("LYRICWAVE_PLUGIN_DIR", &working_dir);
 
-    let status = child.status().with_context(|| {
+    let timeout = timeout_seconds.or(command.timeout_seconds);
+    let mut child = child.spawn().with_context(|| {
         format!(
             "failed to start plugin command {} from {}",
             command.id,
             plugin.manifest_path.display()
         )
     })?;
+    let status = wait_with_optional_timeout(&mut child, timeout, &command.id)?;
     if !status.success() {
         return Err(anyhow::anyhow!(
             "plugin command {} failed with status {status}",
@@ -108,6 +118,39 @@ pub fn run(
     }
 
     Ok(())
+}
+
+fn wait_with_optional_timeout(
+    child: &mut Child,
+    timeout_seconds: Option<u64>,
+    command_id: &str,
+) -> Result<ExitStatus> {
+    let Some(timeout_seconds) = timeout_seconds else {
+        return child
+            .wait()
+            .with_context(|| format!("failed waiting for plugin command {command_id}"));
+    };
+    if timeout_seconds == 0 {
+        return Err(anyhow::anyhow!("plugin timeout must be greater than 0"));
+    }
+
+    let deadline = Instant::now() + Duration::from_secs(timeout_seconds);
+    loop {
+        if let Some(status) = child
+            .try_wait()
+            .with_context(|| format!("failed polling plugin command {command_id}"))?
+        {
+            return Ok(status);
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(anyhow::anyhow!(
+                "plugin command {command_id} timed out after {timeout_seconds}s"
+            ));
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn discover_plugins(extra_dirs: &[PathBuf]) -> Result<Vec<DiscoveredPlugin>> {

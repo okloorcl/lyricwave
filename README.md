@@ -357,6 +357,7 @@ lyricwave schedule command --delay-seconds 60 -- pipeline run-once --seconds 10 
 
 lyricwave plugin list --plugin-dir ./plugins
 lyricwave plugin run --plugin-dir ./plugins my-plugin command-id -- extra args
+lyricwave plugin run --plugin-dir ./plugins my-plugin command-id --timeout-seconds 30 -- extra args
 
 lyricwave media convert --input input.wav --out output.opus --audio-codec libopus
 lyricwave media subtitles --input video.mp4 --subtitles timed.srt --out subtitled.mkv --mode soft

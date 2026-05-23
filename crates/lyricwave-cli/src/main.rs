@@ -98,8 +98,9 @@ fn run() -> Result<()> {
                 plugin_dir,
                 plugin,
                 command,
+                timeout_seconds,
                 args,
-            } => commands::plugin::run(plugin_dir, plugin, command, args)?,
+            } => commands::plugin::run(plugin_dir, plugin, command, timeout_seconds, args)?,
         },
         Commands::Devices { command } => {
             let backend = build_backend(&cli.audio_backend)?;
