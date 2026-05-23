@@ -8,6 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use lyricwave_core::ai::{OpenAiTextRequest, openai_text};
 use lyricwave_core::lyrics::LrcLibClient;
 use lyricwave_core::pipeline::{
     DaemonEvent, FileAsrBuildContext, LanguageTag, TranscriptEvent, TranslatorBuildContext,
@@ -40,6 +41,15 @@ struct AsrFileRequest {
     translator_provider: String,
     #[serde(default)]
     no_translate: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct AiTextRequest {
+    text: String,
+    instructions: String,
+    #[serde(default = "default_ai_model")]
+    model: String,
+    max_output_tokens: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -97,6 +107,7 @@ pub async fn run(host: &str, port: u16, auth_token: Option<String>) -> Result<()
         .route("/health", get(health))
         .route("/providers", get(providers))
         .route("/asr-file", post(asr_file))
+        .route("/ai-text", post(ai_text))
         .route("/lyrics/search", get(lyrics_search))
         .route("/lyrics/{id}", get(lyrics_get))
         .route("/events/ws", get(events_ws))
@@ -141,6 +152,18 @@ async fn asr_file(
     tokio::task::spawn_blocking(move || transcribe(request, state))
         .await
         .map_err(|err| ApiError::internal(format!("ASR task failed: {err}")))?
+        .map(Json)
+}
+
+async fn ai_text(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<AiTextRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
+    tokio::task::spawn_blocking(move || run_ai_text(request))
+        .await
+        .map_err(|err| ApiError::internal(format!("AI text task failed: {err}")))?
         .map(Json)
 }
 
@@ -430,6 +453,35 @@ fn transcribe(request: AsrFileRequest, state: AppState) -> Result<serde_json::Va
     }))
 }
 
+fn run_ai_text(request: AiTextRequest) -> Result<serde_json::Value, ApiError> {
+    if request.text.trim().is_empty() {
+        return Err(ApiError::bad_request("text is required".to_string()));
+    }
+    if request.instructions.trim().is_empty() {
+        return Err(ApiError::bad_request(
+            "instructions are required".to_string(),
+        ));
+    }
+    let api_key = std::env::var("OPENAI_API_KEY")
+        .map_err(|_| ApiError::bad_request("missing OPENAI_API_KEY".to_string()))?;
+    let base_url =
+        std::env::var("OPENAI_BASE_URL").unwrap_or_else(|_| "https://api.openai.com".to_string());
+    let output = openai_text(&OpenAiTextRequest {
+        api_key,
+        base_url,
+        model: request.model.clone(),
+        instructions: request.instructions,
+        input: request.text,
+        max_output_tokens: request.max_output_tokens,
+    })
+    .map_err(|err| ApiError::bad_request(err.to_string()))?;
+
+    Ok(json!({
+        "model": request.model,
+        "output_text": output,
+    }))
+}
+
 fn provider_json(provider: lyricwave_core::pipeline::ProviderDescriptor) -> serde_json::Value {
     json!({
         "id": provider.id,
@@ -503,6 +555,10 @@ fn default_event_interval_ms() -> u64 {
 
 fn default_translator_provider() -> String {
     "passthrough".to_string()
+}
+
+fn default_ai_model() -> String {
+    "gpt-5.2".to_string()
 }
 
 struct ApiError {
@@ -620,5 +676,17 @@ mod tests {
         assert_eq!(events[1].source_text, "second");
         assert_eq!(events[1].start_ms, 750);
         assert_eq!(events[1].end_ms, 1_500);
+    }
+
+    #[test]
+    fn ai_text_rejects_empty_text_before_api_call() {
+        let err = run_ai_text(AiTextRequest {
+            text: " ".to_string(),
+            instructions: "summarize".to_string(),
+            model: default_ai_model(),
+            max_output_tokens: None,
+        })
+        .expect_err("empty text should fail before OpenAI call");
+        assert_eq!(err.status, StatusCode::BAD_REQUEST);
     }
 }

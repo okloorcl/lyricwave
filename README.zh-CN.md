@@ -247,6 +247,11 @@ curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+
+curl -X POST http://127.0.0.1:8787/ai-text \
+  -H 'content-type: application/json' \
+  -H 'Authorization: Bearer secret' \
+  -d '{"text":"hello lyricwave","instructions":"Summarize this text.","model":"gpt-5.2"}'
 ```
 
 ## AI 文本处理

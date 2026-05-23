@@ -95,7 +95,7 @@ cargo build --workspace --release
 
 ### Local HTTP API
 - `server run`: local JSON API for agents and other tools
-- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`, `GET /lyrics/search`, `GET /lyrics/{id}`, `GET /events/ws`
+- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`, `POST /ai-text`, `GET /lyrics/search`, `GET /lyrics/{id}`, `GET /events/ws`
 
 ### Lyrics Database
 - LRCLIB search and fetch commands
@@ -305,6 +305,11 @@ curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+
+curl -X POST http://127.0.0.1:8787/ai-text \
+  -H 'content-type: application/json' \
+  -H 'Authorization: Bearer secret' \
+  -d '{"text":"hello lyricwave","instructions":"Summarize this text.","model":"gpt-5.2"}'
 ```
 
 ## AI Text Processing
