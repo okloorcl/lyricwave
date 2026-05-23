@@ -9,8 +9,8 @@ use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
-    LyricsCommands, MusicCommands, PipelineCommands, PluginCommands, ProviderCommands,
-    RecordCommands, ScheduleCommands, ServerCommands, VisualCommands,
+    LyricsCommands, MediaCommands, MusicCommands, PipelineCommands, PluginCommands,
+    ProviderCommands, RecordCommands, ScheduleCommands, ServerCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -318,6 +318,32 @@ fn run() -> Result<()> {
                 out_lrc,
                 pretty,
             } => commands::music::lyrics(audio, api_key, fpcalc_bin, out_lrc, pretty)?,
+        },
+        Commands::Media { command } => match command {
+            MediaCommands::Convert {
+                input,
+                out,
+                video_codec,
+                audio_codec,
+                ffmpeg_bin,
+            } => commands::media::convert(ffmpeg_bin, input, out, video_codec, audio_codec)?,
+            MediaCommands::Subtitles {
+                input,
+                subtitles,
+                out,
+                mode,
+                burn_video_codec,
+                audio_codec,
+                ffmpeg_bin,
+            } => commands::media::subtitles(
+                ffmpeg_bin,
+                input,
+                subtitles,
+                out,
+                mode,
+                burn_video_codec,
+                audio_codec,
+            )?,
         },
         Commands::Daemon { command } => match command {
             DaemonCommands::Run {

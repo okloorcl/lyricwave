@@ -4,6 +4,7 @@ pub mod capture;
 pub mod daemon;
 pub mod devices;
 pub mod lyrics;
+pub mod media;
 pub mod music;
 pub mod pipeline;
 pub mod plugin;

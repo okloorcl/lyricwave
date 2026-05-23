@@ -82,6 +82,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: MusicCommands,
     },
+    /// FFmpeg-powered media conversion and subtitle operations
+    Media {
+        #[command(subcommand)]
+        command: MediaCommands,
+    },
     /// Emit daemon events as JSON lines for overlays
     Daemon {
         #[command(subcommand)]
@@ -476,6 +481,50 @@ pub enum MusicCommands {
         #[arg(long, default_value_t = false)]
         pretty: bool,
     },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum MediaCommands {
+    /// Convert a media file to another container/codec combination.
+    Convert {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Video codec passed to ffmpeg, e.g. copy, libx264, libx265.
+        #[arg(long, default_value = "copy")]
+        video_codec: String,
+        /// Audio codec passed to ffmpeg, e.g. copy, aac, libopus.
+        #[arg(long, default_value = "copy")]
+        audio_codec: String,
+        #[arg(long, default_value = "ffmpeg")]
+        ffmpeg_bin: String,
+    },
+    /// Add subtitles to a video as a soft track or burned-in overlay.
+    Subtitles {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        subtitles: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, value_enum, default_value_t = SubtitleMuxModeArg::Soft)]
+        mode: SubtitleMuxModeArg,
+        /// Video codec for hard burn mode.
+        #[arg(long, default_value = "libx264")]
+        burn_video_codec: String,
+        /// Audio codec for hard burn mode.
+        #[arg(long, default_value = "copy")]
+        audio_codec: String,
+        #[arg(long, default_value = "ffmpeg")]
+        ffmpeg_bin: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum SubtitleMuxModeArg {
+    Soft,
+    Burn,
 }
 
 #[derive(Subcommand, Debug)]
