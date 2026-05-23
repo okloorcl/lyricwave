@@ -22,6 +22,6 @@ pub fn build_visual_backend(backend_id: &str) -> Result<Box<dyn VisualBackend>, 
 pub fn visual_backends() -> Vec<VisualBackendDescriptor> {
     vec![VisualBackendDescriptor {
         id: "platform-native",
-        note: "Native platform visual backend scaffold (screen capture implementation in progress)",
+        note: "System screen capture via ffmpeg; native per-app visual capture is pending",
     }]
 }

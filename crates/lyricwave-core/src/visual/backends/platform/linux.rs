@@ -3,7 +3,7 @@ use crate::visual::{
 };
 
 pub fn capability_note() -> &'static str {
-    "Linux visual backend scaffold is ready; screen capture implementation will be added via native pipeline (PipeWire/X11/Wayland)."
+    "Linux system screen capture is available through ffmpeg x11grab; Wayland/PipeWire and per-app visual capture are still pending native integration."
 }
 
 pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {
@@ -20,10 +20,13 @@ pub fn list_active_visual_processes() -> Result<Vec<ActiveVisualProcessInfo>, Vi
     Ok(vec![])
 }
 
-pub fn capture_display(
-    _request: &VisualCaptureRequest,
-) -> Result<VisualCaptureReport, VisualError> {
-    Err(VisualError::NotImplemented {
-        feature: "linux native screen capture",
-    })
+pub fn capture_display(request: &VisualCaptureRequest) -> Result<VisualCaptureReport, VisualError> {
+    super::capture_display_with_ffmpeg(
+        request,
+        super::FfmpegScreenInput::X11Grab,
+        list_displays()?
+            .into_iter()
+            .next()
+            .ok_or_else(|| VisualError::Message("no display found".to_string()))?,
+    )
 }

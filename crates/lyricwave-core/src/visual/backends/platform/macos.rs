@@ -3,7 +3,7 @@ use crate::visual::{
 };
 
 pub fn capability_note() -> &'static str {
-    "macOS visual backend scaffold is ready; ScreenCaptureKit recorder integration is the next step."
+    "macOS system screen capture is available through ffmpeg avfoundation; per-app visual capture is still pending native ScreenCaptureKit integration."
 }
 
 pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {
@@ -20,10 +20,13 @@ pub fn list_active_visual_processes() -> Result<Vec<ActiveVisualProcessInfo>, Vi
     Ok(vec![])
 }
 
-pub fn capture_display(
-    _request: &VisualCaptureRequest,
-) -> Result<VisualCaptureReport, VisualError> {
-    Err(VisualError::NotImplemented {
-        feature: "macOS ScreenCaptureKit screen recording",
-    })
+pub fn capture_display(request: &VisualCaptureRequest) -> Result<VisualCaptureReport, VisualError> {
+    super::capture_display_with_ffmpeg(
+        request,
+        super::FfmpegScreenInput::AvFoundation,
+        list_displays()?
+            .into_iter()
+            .next()
+            .ok_or_else(|| VisualError::Message("no display found".to_string()))?,
+    )
 }
