@@ -169,6 +169,13 @@ lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+
+OPENAI_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider openai \
+  --subtitle-out /tmp/audio.vtt \
+  --subtitle-format vtt \
+  --subtitle-text both
 ```
 
 ## 9. Daemon Commands
@@ -178,15 +185,16 @@ What is this:
 - If you just want recording + ASR, you can skip this section.
 
 What each command does:
-- `daemon run`: prints mock transcript events to current terminal (JSON lines).
-- `daemon serve`: starts a TCP server that streams mock transcript events to other programs.
+- `daemon run`: prints transcript events from `--text`, `--text-file`, `--audio`, or stdin.
+- `daemon serve`: starts a TCP server that streams text/audio ASR events to other programs.
 
 Typical use case:
 - you write another app that reads live transcript events and renders subtitles on screen.
 
 ```bash
-lyricwave daemon run --target-lang zh --interval-ms 500 --count 5
-lyricwave daemon serve --host 127.0.0.1 --port 7878 --target-lang zh
+lyricwave daemon run --text "hello world" --target-lang zh --no-translate
+lyricwave daemon run --audio /path/audio.wav --asr-provider openai --target-lang zh
+lyricwave daemon serve --text-file lines.txt --host 127.0.0.1 --port 7878 --target-lang zh
 ```
 
 How to understand output:
@@ -219,6 +227,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 ```
 
 Notes:
+- `visual system` uses ffmpeg system screen capture and may require OS screen-recording permission.
 - `visual app` / `visual apps-split` rely on native per-process visual routing and may return NotImplemented depending on OS backend state.
 
 ## 12. Unified Record Session (Audio / Visual / A+V)
@@ -226,8 +235,8 @@ Notes:
 Use dedicated commands for system-level and app-level composition.
 
 ```bash
-# system composition
-lyricwave record system --audio-out system.wav --visual-out system.mp4 --seconds 10
+# system composition with mux output
+lyricwave record system --audio-out system.wav --visual-out system-video.mp4 --mux-out system.mp4 --seconds 10
 
 # app composition (single or multi selectors)
 lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chrome" --seconds 10
@@ -245,6 +254,7 @@ Key options:
 ```bash
 --audio-out <FILE>
 --visual-out <FILE>
+--mux-out <FILE>         # optional ffmpeg A/V mux output
 --seconds <N>            # optional for `record app/system`, required for apps-split
 --sample-rate <HZ>       # audio
 --channels <N>           # audio

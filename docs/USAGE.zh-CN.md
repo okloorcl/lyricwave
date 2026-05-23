@@ -169,6 +169,13 @@ lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+
+OPENAI_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider openai \
+  --subtitle-out /tmp/audio.vtt \
+  --subtitle-format vtt \
+  --subtitle-text both
 ```
 
 ## 9. Daemon 命令
@@ -178,15 +185,16 @@ lyricwave pipeline asr-file \
 - 如果你只想录音、录屏、ASR，直接跳过这一节即可。
 
 两个命令的区别：
-- `daemon run`：在当前终端里持续打印“模拟转写事件”（JSON 每行一条）。
-- `daemon serve`：启动一个 TCP 服务，把这些事件推送给别的程序。
+- `daemon run`：从 `--text`、`--text-file`、`--audio` 或 stdin 读取真实事件源，并在终端输出 JSON lines。
+- `daemon serve`：启动一个 TCP 服务，把文本/音频 ASR 事件推送给别的程序。
 
 常见场景：
 - 你自己写一个客户端，实时接收事件并渲染字幕/翻译。
 
 ```bash
-lyricwave daemon run --target-lang zh --interval-ms 500 --count 5
-lyricwave daemon serve --host 127.0.0.1 --port 7878 --target-lang zh
+lyricwave daemon run --text "hello world" --target-lang zh --no-translate
+lyricwave daemon run --audio /path/audio.wav --asr-provider openai --target-lang zh
+lyricwave daemon serve --text-file lines.txt --host 127.0.0.1 --port 7878 --target-lang zh
 ```
 
 怎么看输出：
@@ -219,6 +227,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 ```
 
 说明：
+- `visual system` 使用 ffmpeg 做系统录屏，可能需要系统屏幕录制权限。
 - `visual app` / `visual apps-split` 依赖各平台原生“按进程画面路由”能力，部分平台当前可能返回 NotImplemented。
 
 ## 12. 统一录制会话（音频 / 画面 / 音画联合）
@@ -226,8 +235,8 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 通过分层命令执行系统级与应用级音画联合录制。
 
 ```bash
-# 系统级音画合成
-lyricwave record system --audio-out system.wav --visual-out system.mp4 --seconds 10
+# 系统级音画合成，并输出 mux 后的 mp4
+lyricwave record system --audio-out system.wav --visual-out system-video.mp4 --mux-out system.mp4 --seconds 10
 
 # 应用级音画合成（可单选也可多选）
 lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chrome" --seconds 10
@@ -245,6 +254,7 @@ lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chr
 ```bash
 --audio-out <FILE>
 --visual-out <FILE>
+--mux-out <FILE>         # 可选 ffmpeg 音画合成输出
 --seconds <N>            # `record app/system` 可选；apps-split 必填
 --sample-rate <HZ>       # 音频
 --channels <N>           # 音频

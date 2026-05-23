@@ -109,7 +109,8 @@ lyricwave capture apps-split \
 - 每个应用画面单独输出
 
 前置配置：
-- 按应用画面路由依赖平台原生能力，部分平台可能返回 `NotImplemented`
+- 安装 `ffmpeg`，并按系统要求授予屏幕录制权限
+- 按应用画面路由仍依赖后续平台原生能力，当前可能返回 `NotImplemented`
 
 示例：
 
@@ -136,9 +137,9 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 - ASR 后再接翻译
 
 前置配置：
-- 准备本地 VibeVoice 仓库目录
-- 准备 Python 运行环境
-- 配置 provider 参数（`--asr-provider`、`--vibevoice-dir`、`--model-path`）
+- VibeVoice：准备本地仓库目录和 Python 运行环境
+- OpenAI：设置 `OPENAI_API_KEY`，可选设置 `OPENAI_BASE_URL` 或 `OPENAI_TRANSCRIBE_MODEL`
+- 配置 provider 参数（`--asr-provider`、`--vibevoice-dir`、`--model-path`、`--openai-model`）
 
 示例：
 
@@ -148,6 +149,14 @@ lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+
+# OpenAI ASR + 双语 SRT 导出
+OPENAI_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider openai \
+  --subtitle-out /tmp/audio.srt \
+  --subtitle-format srt \
+  --subtitle-text both
 
 # 录制系统声音 -> ASR -> 翻译（一条命令）
 lyricwave pipeline run-once \
@@ -171,8 +180,12 @@ lyricwave pipeline run-once \
 示例：
 
 ```bash
-# 系统级音画
-lyricwave record system --audio-out system.wav --visual-out system.mp4 --seconds 10
+# 系统级音画，并合成为一个 mp4
+lyricwave record system \
+  --audio-out system.wav \
+  --visual-out system-video.mp4 \
+  --mux-out system.mp4 \
+  --seconds 10
 
 # 指定应用音画
 lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chrome" --seconds 10

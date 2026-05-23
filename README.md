@@ -79,24 +79,28 @@ cargo build --workspace --release
 ### Pipeline
 - pluggable provider registry
 - offline VibeVoice file ASR integration (external repo)
+- OpenAI file ASR integration (`OPENAI_API_KEY`, default model `whisper-1`)
 - translators: `mock`, `passthrough`, `deepl`, `libretranslate`
+- subtitle/lyrics export: SRT, VTT, LRC
 - one-shot pipeline command (`pipeline run-once`)
 
 ### Daemon
 - For developers building a live overlay/client, not required for normal recording usage
-- `daemon run`: print mock subtitle events in terminal
-- `daemon serve`: expose mock subtitle events over TCP for external clients
+- `daemon run`: print real events from `--text`, `--text-file`, `--audio`, or stdin
+- `daemon serve`: expose real text/audio ASR events over TCP for external clients
 
-### Visual (Architecture Ready)
+### Visual
 - visual backend registry and platform routing (`visual` module)
 - display discovery command (`visual displays`)
-- display/system capture command (`visual system`) and app routing entrypoint (`visual app`)
+- system screen capture through ffmpeg (`visual system`)
+- app routing entrypoint (`visual app`) remains native-backend dependent
 
 ### Composition (Top-Level Orchestration)
 - unified A/V coordinator (`composition` module) for:
   - audio-only session
   - visual-only session
   - audio + visual parallel session
+- optional ffmpeg mux output (`--mux-out`)
 
 ## Four Core Functions
 
@@ -141,7 +145,8 @@ Common scenarios:
 - per-app independent visual files
 
 Prerequisites:
-- visual per-app routing depends on OS-native backend status and may return `NotImplemented` on some platforms
+- install `ffmpeg` and grant screen-recording permission where your OS requires it
+- visual per-app routing depends on future OS-native backend support and may return `NotImplemented`
 
 Examples:
 
@@ -168,9 +173,9 @@ Common scenarios:
 - optional translation after ASR
 
 Prerequisites:
-- prepare local VibeVoice repo path
-- have Python runtime available
-- set provider options (`--asr-provider`, `--vibevoice-dir`, `--model-path`)
+- VibeVoice: prepare local repo path and Python runtime
+- OpenAI: set `OPENAI_API_KEY`; optionally set `OPENAI_BASE_URL` or `OPENAI_TRANSCRIBE_MODEL`
+- set provider options (`--asr-provider`, `--vibevoice-dir`, `--model-path`, `--openai-model`)
 
 Examples:
 
@@ -180,6 +185,14 @@ lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+
+# OpenAI ASR + bilingual SRT export
+OPENAI_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider openai \
+  --subtitle-out /tmp/audio.srt \
+  --subtitle-format srt \
+  --subtitle-text both
 
 # capture system audio -> ASR -> translation (one-shot)
 lyricwave pipeline run-once \
@@ -203,8 +216,12 @@ Common scenarios:
 Examples:
 
 ```bash
-# system audio + visual together
-lyricwave record system --audio-out system.wav --visual-out system.mp4 --seconds 10
+# system audio + visual together, then mux into one mp4
+lyricwave record system \
+  --audio-out system.wav \
+  --visual-out system-video.mp4 \
+  --mux-out system.mp4 \
+  --seconds 10
 
 # selected app audio + visual together
 lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chrome" --seconds 10
