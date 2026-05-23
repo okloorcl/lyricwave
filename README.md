@@ -75,6 +75,7 @@ cargo build --workspace --release
 - app capture (single or multiple selectors)
 - split capture to independent per-process WAV files
 - optional merged mix output from split files
+- WAV post-processing for ASR readiness: normalize peak and trim leading/trailing silence
 
 ### Pipeline
 - pluggable provider registry
@@ -136,6 +137,13 @@ lyricwave capture apps-split \
   --seconds 10 \
   --all-active \
   --mix-out /tmp/audio-mix.wav
+
+# prepare recorded audio for ASR
+lyricwave audio process \
+  --input system.wav \
+  --out system-clean.wav \
+  --trim-silence \
+  --normalize
 ```
 
 ### 2) Record Visual (Screen/App Frames)

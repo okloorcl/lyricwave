@@ -99,6 +99,13 @@ lyricwave capture apps-split \
   --seconds 10 \
   --all-active \
   --mix-out /tmp/audio-mix.wav
+
+# ASR 前音频整理：去首尾静音 + 峰值归一化
+lyricwave audio process \
+  --input system.wav \
+  --out system-clean.wav \
+  --trim-silence \
+  --normalize
 ```
 
 ### 2）录制画面（Visual）

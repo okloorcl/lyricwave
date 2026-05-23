@@ -95,6 +95,19 @@ lyricwave capture system --out system.wav
 --stdout
 ```
 
+### 5.4 音频后处理
+
+```bash
+lyricwave audio process \
+  --input system.wav \
+  --out system-clean.wav \
+  --trim-silence \
+  --normalize \
+  --target-dbfs -1 \
+  --silence-threshold-dbfs -45 \
+  --padding-ms 120
+```
+
 ## 6. 按应用录制（混合输出）
 
 将一个或多个应用录到同一个 WAV 文件。

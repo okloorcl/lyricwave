@@ -1,3 +1,4 @@
+pub mod audio;
 pub mod backends;
 pub mod capture;
 pub mod daemon;

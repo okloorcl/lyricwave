@@ -95,6 +95,19 @@ Stop by pressing `Enter` or `Ctrl+C`.
 --stdout
 ```
 
+### 5.4 Audio post-processing
+
+```bash
+lyricwave audio process \
+  --input system.wav \
+  --out system-clean.wav \
+  --trim-silence \
+  --normalize \
+  --target-dbfs -1 \
+  --silence-threshold-dbfs -45 \
+  --padding-ms 120
+```
+
 ## 6. App Capture (Mixed Output)
 
 Capture one or more selected apps into one WAV output.

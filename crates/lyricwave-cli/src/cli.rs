@@ -37,6 +37,11 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// Process existing audio files for ASR readiness
+    Audio {
+        #[command(subcommand)]
+        command: AudioCommands,
+    },
     /// List available audio backends
     Backends {
         #[command(subcommand)]
@@ -76,6 +81,34 @@ pub enum Commands {
     Record {
         #[command(subcommand)]
         command: RecordCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AudioCommands {
+    /// Process a WAV file with normalization and/or silence trimming.
+    Process {
+        /// Input WAV file.
+        #[arg(long)]
+        input: PathBuf,
+        /// Output WAV file.
+        #[arg(long)]
+        out: PathBuf,
+        /// Normalize peak level.
+        #[arg(long, default_value_t = false)]
+        normalize: bool,
+        /// Peak target for normalization.
+        #[arg(long, default_value_t = -1.0)]
+        target_dbfs: f32,
+        /// Trim leading and trailing silence.
+        #[arg(long, default_value_t = false)]
+        trim_silence: bool,
+        /// Silence threshold for trimming.
+        #[arg(long, default_value_t = -45.0)]
+        silence_threshold_dbfs: f32,
+        /// Preserve this much audio around detected non-silence.
+        #[arg(long, default_value_t = 120)]
+        padding_ms: u32,
     },
 }
 

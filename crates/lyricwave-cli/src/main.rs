@@ -8,7 +8,7 @@ use log::{debug, info};
 use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
-    BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
+    AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
     PipelineCommands, ProviderCommands, RecordCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
@@ -36,6 +36,25 @@ fn run() -> Result<()> {
     debug!("effective profile values: {:?}", cfg.values);
 
     match cli.command {
+        Commands::Audio { command } => match command {
+            AudioCommands::Process {
+                input,
+                out,
+                normalize,
+                target_dbfs,
+                trim_silence,
+                silence_threshold_dbfs,
+                padding_ms,
+            } => commands::audio::process(
+                input,
+                out,
+                normalize,
+                target_dbfs,
+                trim_silence,
+                silence_threshold_dbfs,
+                padding_ms,
+            )?,
+        },
         Commands::Backends { command } => match command {
             BackendCommands::List => commands::backends::list(),
         },
