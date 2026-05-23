@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -9,11 +10,12 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use lyricwave_core::lyrics::LrcLibClient;
 use lyricwave_core::pipeline::{
-    FileAsrBuildContext, TranslatorBuildContext, asr_file_providers, build_file_asr,
-    build_translator, translator_providers,
+    DaemonEvent, FileAsrBuildContext, LanguageTag, TranscriptEvent, TranslatorBuildContext,
+    asr_file_providers, build_file_asr, build_translator, translator_providers,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use tokio::time::{Duration, sleep};
 
 #[derive(Clone)]
 struct AppState {
@@ -49,6 +51,18 @@ struct LyricsSearchQuery {
     include_lyrics: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct EventWsQuery {
+    /// Newline-separated transcript events to stream as daemon JSON.
+    text: Option<String>,
+    #[serde(default = "default_source_lang")]
+    source_lang: String,
+    #[serde(default = "default_target_lang")]
+    target_lang: String,
+    #[serde(default = "default_event_interval_ms")]
+    interval_ms: u64,
+}
+
 #[derive(Debug, Serialize)]
 struct ErrorBody {
     error: String,
@@ -64,6 +78,7 @@ pub async fn run(host: &str, port: u16) -> Result<()> {
         .route("/asr-file", post(asr_file))
         .route("/lyrics/search", get(lyrics_search))
         .route("/lyrics/{id}", get(lyrics_get))
+        .route("/events/ws", get(events_ws))
         .with_state(state);
     let addr: SocketAddr = format!("{host}:{port}")
         .parse()
@@ -139,6 +154,65 @@ async fn lyrics_get(Path(id): Path<u64>) -> Result<Json<serde_json::Value>, ApiE
     .map(Json)
 }
 
+async fn events_ws(Query(query): Query<EventWsQuery>, ws: WebSocketUpgrade) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| stream_events(socket, query))
+}
+
+async fn stream_events(mut socket: WebSocket, query: EventWsQuery) {
+    let _ = send_ws_event(
+        &mut socket,
+        &DaemonEvent::Status {
+            message: "websocket event stream started".to_string(),
+            emitted_at_ms: DaemonEvent::now_ms(),
+        },
+    )
+    .await;
+
+    let lines: Vec<String> = query
+        .text
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(ToOwned::to_owned)
+        .collect();
+
+    for (index, line) in lines.into_iter().enumerate() {
+        let start_ms = index as u64 * query.interval_ms;
+        let event = DaemonEvent::Transcript {
+            payload: TranscriptEvent {
+                source_text: line,
+                translated_text: None,
+                source_language: Some(LanguageTag(query.source_lang.clone())),
+                target_language: Some(LanguageTag(query.target_lang.clone())),
+                start_ms,
+                end_ms: start_ms + query.interval_ms.max(1),
+                is_final: true,
+            },
+            emitted_at_ms: DaemonEvent::now_ms(),
+        };
+        if send_ws_event(&mut socket, &event).await.is_err() {
+            return;
+        }
+        sleep(Duration::from_millis(query.interval_ms)).await;
+    }
+
+    let _ = send_ws_event(
+        &mut socket,
+        &DaemonEvent::Status {
+            message: "websocket event stream finished".to_string(),
+            emitted_at_ms: DaemonEvent::now_ms(),
+        },
+    )
+    .await;
+    let _ = socket.send(Message::Close(None)).await;
+}
+
+async fn send_ws_event(socket: &mut WebSocket, event: &DaemonEvent) -> Result<(), axum::Error> {
+    let line = serde_json::to_string(event).unwrap_or_else(|_| "{}".to_string());
+    socket.send(Message::Text(line.into())).await
+}
+
 fn transcribe(request: AsrFileRequest, state: AppState) -> Result<serde_json::Value, ApiError> {
     let asr = build_file_asr(
         &request.asr_provider,
@@ -212,6 +286,14 @@ fn default_python_bin() -> String {
 
 fn default_target_lang() -> String {
     "zh".to_string()
+}
+
+fn default_source_lang() -> String {
+    "auto".to_string()
+}
+
+fn default_event_interval_ms() -> u64 {
+    1_000
 }
 
 fn default_translator_provider() -> String {
