@@ -10,6 +10,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use lyricwave_core::ai::{OpenAiTextRequest, openai_text};
 use lyricwave_core::lyrics::LrcLibClient;
+use lyricwave_core::mux::{MuxContainer, MuxRequest, Muxer, NativeMuxer};
 use lyricwave_core::pipeline::{
     DaemonEvent, FileAsrBuildContext, LanguageTag, TranscriptEvent, TranslatorBuildContext,
     asr_file_providers, build_file_asr, build_translator, translator_providers,
@@ -50,6 +51,13 @@ struct AiTextRequest {
     #[serde(default = "default_ai_model")]
     model: String,
     max_output_tokens: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MediaMuxRequest {
+    audio: Option<PathBuf>,
+    visual: Option<PathBuf>,
+    out: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,6 +122,7 @@ pub async fn run(
         .route("/providers", get(providers))
         .route("/asr-file", post(asr_file))
         .route("/ai-text", post(ai_text))
+        .route("/media/mux", post(media_mux))
         .route("/lyrics/search", get(lyrics_search))
         .route("/lyrics/{id}", get(lyrics_get))
         .route("/events/ws", get(events_ws))
@@ -194,6 +203,18 @@ async fn ai_text(
     tokio::task::spawn_blocking(move || run_ai_text(request))
         .await
         .map_err(|err| ApiError::internal(format!("AI text task failed: {err}")))?
+        .map(Json)
+}
+
+async fn media_mux(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<MediaMuxRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
+    tokio::task::spawn_blocking(move || run_media_mux(request))
+        .await
+        .map_err(|err| ApiError::internal(format!("media mux task failed: {err}")))?
         .map(Json)
 }
 
@@ -512,6 +533,32 @@ fn run_ai_text(request: AiTextRequest) -> Result<serde_json::Value, ApiError> {
     }))
 }
 
+fn run_media_mux(request: MediaMuxRequest) -> Result<serde_json::Value, ApiError> {
+    if request.audio.is_none() && request.visual.is_none() {
+        return Err(ApiError::bad_request(
+            "media mux requires audio and/or visual input".to_string(),
+        ));
+    }
+    let report = NativeMuxer
+        .mux(&MuxRequest {
+            audio_path: request.audio.clone(),
+            visual_path: request.visual.clone(),
+            container: MuxContainer::from_output_path(&request.out),
+            output_path: request.out.clone(),
+        })
+        .map_err(|err| ApiError::bad_request(err.to_string()))?;
+
+    Ok(json!({
+        "audio": request.audio.map(|path| path.display().to_string()),
+        "visual": request.visual.map(|path| path.display().to_string()),
+        "output": report.output_path.display().to_string(),
+        "container": match report.container {
+            MuxContainer::Mp4 => "mp4",
+            MuxContainer::Mkv => "mkv",
+        }
+    }))
+}
+
 fn provider_json(provider: lyricwave_core::pipeline::ProviderDescriptor) -> serde_json::Value {
     json!({
         "id": provider.id,
@@ -717,6 +764,17 @@ mod tests {
             max_output_tokens: None,
         })
         .expect_err("empty text should fail before OpenAI call");
+        assert_eq!(err.status, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn media_mux_rejects_empty_inputs_before_ffmpeg() {
+        let err = run_media_mux(MediaMuxRequest {
+            audio: None,
+            visual: None,
+            out: PathBuf::from("out.mp4"),
+        })
+        .expect_err("empty mux inputs should fail before ffmpeg");
         assert_eq!(err.status, StatusCode::BAD_REQUEST);
     }
 }

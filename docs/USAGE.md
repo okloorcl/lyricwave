@@ -341,6 +341,11 @@ curl -X POST http://127.0.0.1:8787/ai-text \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
   -d '{"text":"hello lyricwave","instructions":"Summarize this text.","model":"gpt-5.2"}'
+
+curl -X POST http://127.0.0.1:8787/media/mux \
+  -H 'content-type: application/json' \
+  -H 'Authorization: Bearer secret' \
+  -d '{"visual":"/path/video.mp4","audio":"/path/audio.wav","out":"/path/merged.mp4"}'
 ```
 
 ## 14. Plugins And Scheduling
