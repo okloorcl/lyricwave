@@ -214,6 +214,19 @@ lyricwave pipeline asr-file \
   --vibevoice-dir /absolute/path/to/VibeVoice
 ```
 
+## 本地 HTTP API
+
+```bash
+lyricwave server run --host 127.0.0.1 --port 8787
+
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/providers
+
+curl -X POST http://127.0.0.1:8787/asr-file \
+  -H 'content-type: application/json' \
+  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+```
+
 ## CI 与发版
 
 - CI 工作流：`.github/workflows/ci.yml`

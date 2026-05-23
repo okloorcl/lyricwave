@@ -82,6 +82,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: RecordCommands,
     },
+    /// Run local HTTP API for agent/tool integration
+    Server {
+        #[command(subcommand)]
+        command: ServerCommands,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -536,6 +541,17 @@ pub enum RecordCommands {
         no_audio: bool,
         #[arg(long, default_value_t = false)]
         no_visual: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ServerCommands {
+    /// Run a local JSON HTTP API.
+    Run {
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 8787)]
+        port: u16,
     },
 }
 

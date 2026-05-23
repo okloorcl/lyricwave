@@ -9,7 +9,7 @@ use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
-    PipelineCommands, ProviderCommands, RecordCommands, VisualCommands,
+    PipelineCommands, ProviderCommands, RecordCommands, ServerCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -464,6 +464,13 @@ fn run() -> Result<()> {
                 no_audio,
                 no_visual,
             )?,
+        },
+        Commands::Server { command } => match command {
+            ServerCommands::Run { host, port } => {
+                let rt =
+                    tokio::runtime::Runtime::new().context("failed to create tokio runtime")?;
+                rt.block_on(commands::server::run(&host, port))?;
+            }
         },
     }
 

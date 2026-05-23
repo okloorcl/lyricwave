@@ -14,6 +14,7 @@ repository = "https://github.com/tianrking/lyricwave"
 
 [workspace.dependencies]
 anyhow = "1.0"
+axum = "0.8"
 clap = { version = "4.5", features = ["derive"] }
 cpal = "0.15"
 ctrlc = "3.4"

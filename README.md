@@ -91,6 +91,10 @@ cargo build --workspace --release
 - `daemon run`: print real events from `--text`, `--text-file`, `--audio`, or stdin
 - `daemon serve`: expose real text/audio ASR events over TCP for external clients
 
+### Local HTTP API
+- `server run`: local JSON API for agents and other tools
+- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`
+
 ### Visual
 - visual backend registry and platform routing (`visual` module)
 - display discovery command (`visual displays`)
@@ -250,6 +254,19 @@ lyricwave pipeline asr-file \
   --audio /tmp/compose-split/Google_Chrome-12345.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+```
+
+## Local HTTP API
+
+```bash
+lyricwave server run --host 127.0.0.1 --port 8787
+
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/providers
+
+curl -X POST http://127.0.0.1:8787/asr-file \
+  -H 'content-type: application/json' \
+  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
 ```
 
 ## CI And Release

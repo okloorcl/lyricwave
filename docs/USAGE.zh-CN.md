@@ -288,3 +288,16 @@ lyricwave record app --audio-out app.wav --visual-out app.mp4 --name "Google Chr
 --no-audio               # apps-split 专用
 --no-visual              # apps-split 专用
 ```
+
+## 13. 本地 HTTP API
+
+```bash
+lyricwave server run --host 127.0.0.1 --port 8787
+
+curl http://127.0.0.1:8787/health
+curl http://127.0.0.1:8787/providers
+
+curl -X POST http://127.0.0.1:8787/asr-file \
+  -H 'content-type: application/json' \
+  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+```
