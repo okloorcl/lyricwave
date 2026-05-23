@@ -309,6 +309,8 @@ lyricwave server run --host 127.0.0.1 --port 8787
 
 curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/providers
+curl 'http://127.0.0.1:8787/lyrics/search?q=still%20alive%20portal'
+curl http://127.0.0.1:8787/lyrics/195
 
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \

@@ -2,11 +2,12 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use axum::extract::State;
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use lyricwave_core::lyrics::LrcLibClient;
 use lyricwave_core::pipeline::{
     FileAsrBuildContext, TranslatorBuildContext, asr_file_providers, build_file_asr,
     build_translator, translator_providers,
@@ -38,6 +39,16 @@ struct AsrFileRequest {
     no_translate: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct LyricsSearchQuery {
+    q: Option<String>,
+    track_name: Option<String>,
+    artist_name: Option<String>,
+    album_name: Option<String>,
+    #[serde(default)]
+    include_lyrics: bool,
+}
+
 #[derive(Debug, Serialize)]
 struct ErrorBody {
     error: String,
@@ -51,6 +62,8 @@ pub async fn run(host: &str, port: u16) -> Result<()> {
         .route("/health", get(health))
         .route("/providers", get(providers))
         .route("/asr-file", post(asr_file))
+        .route("/lyrics/search", get(lyrics_search))
+        .route("/lyrics/{id}", get(lyrics_get))
         .with_state(state);
     let addr: SocketAddr = format!("{host}:{port}")
         .parse()
@@ -87,6 +100,43 @@ async fn asr_file(
         .await
         .map_err(|err| ApiError::internal(format!("ASR task failed: {err}")))?
         .map(Json)
+}
+
+async fn lyrics_search(
+    Query(query): Query<LyricsSearchQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        let mut records = LrcLibClient::new()
+            .search(
+                query.q.as_deref(),
+                query.track_name.as_deref(),
+                query.artist_name.as_deref(),
+                query.album_name.as_deref(),
+            )
+            .map_err(|err| ApiError::bad_request(err.to_string()))?;
+        if !query.include_lyrics {
+            for record in &mut records {
+                record.plain_lyrics = None;
+                record.synced_lyrics = None;
+            }
+        }
+        Ok(json!(records))
+    })
+    .await
+    .map_err(|err| ApiError::internal(format!("lyrics search task failed: {err}")))?
+    .map(Json)
+}
+
+async fn lyrics_get(Path(id): Path<u64>) -> Result<Json<serde_json::Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        LrcLibClient::new()
+            .get_by_id(id)
+            .map(|record| json!(record))
+            .map_err(|err| ApiError::bad_request(err.to_string()))
+    })
+    .await
+    .map_err(|err| ApiError::internal(format!("lyrics get task failed: {err}")))?
+    .map(Json)
 }
 
 fn transcribe(request: AsrFileRequest, state: AppState) -> Result<serde_json::Value, ApiError> {
