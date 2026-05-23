@@ -40,7 +40,7 @@ Recommended dependency direction inside `lyricwave-core`:
 CLI composes everything in command handlers:
 - `capture ...` commands use `audio`
 - `visual ...` commands use `visual`
-- `record run ...` uses `composition` for unified session
+- `record ...` commands use `composition` for unified sessions
 - `pipeline ...` commands use `pipeline`/`service`
 
 ## Why `pipeline` Is Separate

@@ -97,7 +97,7 @@ cargo build --workspace --release
 
 ### Local HTTP API
 - `server run`: local JSON API for agents and other tools
-- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`, `POST /ai-text`, `GET /lyrics/search`, `GET /lyrics/{id}`, `GET /events/ws`
+- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`, `POST /ai-text`, `POST /media/mux`, `GET /lyrics/search`, `GET /lyrics/{id}`, `GET /events/ws`
 
 ### Lyrics Database
 - LRCLIB search and fetch commands

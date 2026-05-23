@@ -40,7 +40,7 @@
 CLI 层负责组装：
 - `capture ...` 命令使用 `audio`
 - `visual ...` 命令使用 `visual`
-- `record run ...` 通过 `composition` 执行统一会话
+- `record ...` 命令通过 `composition` 执行统一会话
 - `pipeline ...` 命令使用 `pipeline`/`service`
 
 ## 为什么 `pipeline` 独立

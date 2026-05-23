@@ -14,6 +14,8 @@
 - 按应用录制（单个/多个）
 - 多应用拆分导出（每个应用独立音频文件，支持 WAV/FLAC/raw PCM）
 - ASR 与翻译流水线集成
+- 字幕/歌词文件输出（SRT/VTT/LRC）、事件 JSON 输出、LRC 导出与 karaoke 预览
+- 本地 HTTP API、插件脚手架、定时任务、FFmpeg 媒体封装
 
 语言版本：
 - [English README](./README.md)
@@ -29,7 +31,7 @@ lyricwave visual system --out /tmp/system.mp4 --seconds 10
 lyricwave record system --audio-out /tmp/a.wav --visual-out /tmp/v.mp4 --seconds 10
 ```
 
-`daemon` 命令是给开发者做“实时浮窗/外部客户端”对接用的，普通录制可以直接忽略。
+`daemon` 命令是给开发者做“实时浮窗/外部客户端”对接用的，普通录制可以直接忽略；需要事件文件时可用 `--event-out`。
 
 ## 下载即用（推荐）
 
@@ -155,6 +157,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 - ASR 后再接翻译
 
 前置配置：
+- `mock` provider 可用于离线 smoke test，不需要 API key 或 Python 环境
 - VibeVoice：准备本地仓库目录和 Python 运行环境
 - OpenAI：设置 `OPENAI_API_KEY`，可选设置 `OPENAI_BASE_URL` 或 `OPENAI_TRANSCRIBE_MODEL`
 - Deepgram：设置 `DEEPGRAM_API_KEY`，可选设置 `DEEPGRAM_BASE_URL` 或 `DEEPGRAM_MODEL`
@@ -170,13 +173,20 @@ lyricwave pipeline asr-file \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
 
+# 离线 smoke test provider
+lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider mock \
+  --event-out /tmp/audio.events.json
+
 # OpenAI ASR + 双语 SRT 导出
 OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider openai \
   --subtitle-out /tmp/audio.srt \
   --subtitle-format srt \
-  --subtitle-text both
+  --subtitle-text both \
+  --event-out /tmp/audio.events.json
 
 # Deepgram ASR
 DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
@@ -197,6 +207,19 @@ lyricwave pipeline run-once \
   --preprocess-audio \
   --target-lang zh \
   --translator-provider passthrough
+
+# 录制系统声音 -> 只做 ASR，并保存事件文件
+lyricwave pipeline run-once \
+  --seconds 8 \
+  --asr-provider mock \
+  --no-translate \
+  --event-out /tmp/run-once.events.json
+
+# 事件 JSON -> 字幕文件
+lyricwave pipeline events-to-subtitles \
+  --events /tmp/run-once.events.json \
+  --out /tmp/run-once.srt \
+  --subtitle-format srt
 ```
 
 ### 4）大一统：音画一起（Video Workflow）
@@ -256,12 +279,17 @@ curl http://127.0.0.1:8787/lyrics/195
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
-  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true,"subtitle_out":"/tmp/audio.srt","event_out":"/tmp/audio.events.json"}'
 
 curl -X POST http://127.0.0.1:8787/ai-text \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
   -d '{"text":"hello lyricwave","instructions":"Summarize this text.","model":"gpt-5.2"}'
+
+curl -X POST http://127.0.0.1:8787/media/mux \
+  -H 'content-type: application/json' \
+  -H 'Authorization: Bearer secret' \
+  -d '{"visual":"/path/video.mp4","audio":"/path/audio.wav","out":"/path/merged.mp4"}'
 ```
 
 ## AI 文本处理
@@ -286,8 +314,10 @@ lyricwave lyrics search --query "still alive portal" --pretty
 lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --offset-ms -250
+lyricwave lyrics export --input still-alive-fixed.lrc --out still-alive.srt --format srt
 lyricwave lyrics cue --lyrics-file plain-lyrics.txt --out timed.lrc --interval-ms 1800
 lyricwave lyrics edit --input timed.lrc --out fixed.lrc --set-time 2=00:12.50 --set-text '3=updated line'
+lyricwave lyrics karaoke --input fixed.lrc --audio captured.wav --offset-ms -250
 ```
 
 ## 音乐识别
@@ -303,7 +333,9 @@ ACOUSTID_API_KEY=... lyricwave music tag --audio captured.wav --out tagged.wav -
 
 ```bash
 lyricwave schedule command --delay-seconds 60 -- pipeline run-once --seconds 10 --asr-provider openai
+lyricwave schedule command --at 23:30 -- pipeline run-once --seconds 30 --subtitle-out tonight.srt
 
+lyricwave plugin init --dir ./plugins/my-plugin --id my-plugin
 lyricwave plugin list --plugin-dir ./plugins
 lyricwave plugin run --plugin-dir ./plugins my-plugin command-id -- extra args
 lyricwave plugin run --plugin-dir ./plugins my-plugin command-id --timeout-seconds 30 -- extra args
