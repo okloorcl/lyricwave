@@ -4,7 +4,10 @@ use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use lyricwave_core::lrc::shift_lrc_file;
+use lyricwave_core::lrc::{
+    LrcDocument, TimedLrcLine, parse_lrc_document, parse_lrc_timestamp, render_lrc_document,
+    shift_lrc_file,
+};
 use lyricwave_core::lyrics::LrcLibClient;
 
 pub fn search(
@@ -105,6 +108,203 @@ pub fn cue(
         }))?
     );
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn edit(
+    input: PathBuf,
+    out: PathBuf,
+    set_time: Vec<String>,
+    shift_line: Vec<String>,
+    set_text: Vec<String>,
+    delete: Vec<usize>,
+    insert: Vec<String>,
+) -> Result<()> {
+    let text = std::fs::read_to_string(&input)
+        .with_context(|| format!("failed to read {}", input.display()))?;
+    let mut document = parse_lrc_document(&text);
+    let scripted = !set_time.is_empty()
+        || !shift_line.is_empty()
+        || !set_text.is_empty()
+        || !delete.is_empty()
+        || !insert.is_empty();
+
+    apply_edit_operations(
+        &mut document,
+        set_time,
+        shift_line,
+        set_text,
+        delete,
+        insert,
+    )?;
+
+    if !scripted {
+        interactive_edit(&mut document)?;
+    }
+
+    std::fs::write(&out, render_lrc_document(&document))
+        .with_context(|| format!("failed to write {}", out.display()))?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "input_file": input.display().to_string(),
+            "output_file": out.display().to_string(),
+            "lines": document.lines.len(),
+            "mode": if scripted { "scripted" } else { "interactive" }
+        }))?
+    );
+    Ok(())
+}
+
+fn apply_edit_operations(
+    document: &mut LrcDocument,
+    set_time: Vec<String>,
+    shift_line: Vec<String>,
+    set_text: Vec<String>,
+    mut delete: Vec<usize>,
+    insert: Vec<String>,
+) -> Result<()> {
+    for item in set_time {
+        let (line_index, timestamp) = parse_index_value(&item)?;
+        let timestamp_ms = parse_lrc_timestamp(timestamp).map_err(anyhow::Error::msg)?;
+        entry_mut(document, line_index)?.timestamp_ms = timestamp_ms;
+    }
+    for item in shift_line {
+        let (line_index, offset) = parse_index_value(&item)?;
+        let offset_ms: i64 = offset
+            .parse()
+            .with_context(|| format!("invalid millisecond offset in {item}"))?;
+        let entry = entry_mut(document, line_index)?;
+        entry.timestamp_ms = (entry.timestamp_ms as i64 + offset_ms).max(0) as u64;
+    }
+    for item in set_text {
+        let (line_index, text) = parse_index_value(&item)?;
+        entry_mut(document, line_index)?.text = text.to_string();
+    }
+    delete.sort_unstable_by(|a, b| b.cmp(a));
+    for line_index in delete {
+        if line_index == 0 || line_index > document.lines.len() {
+            return Err(anyhow::anyhow!("line index out of range: {line_index}"));
+        }
+        document.lines.remove(line_index - 1);
+    }
+    for item in insert {
+        let (timestamp, text) = item
+            .split_once('=')
+            .ok_or_else(|| anyhow::anyhow!("expected TIMESTAMP=TEXT for --insert: {item}"))?;
+        document.lines.push(TimedLrcLine {
+            timestamp_ms: parse_lrc_timestamp(timestamp).map_err(anyhow::Error::msg)?,
+            text: text.to_string(),
+        });
+    }
+    document.lines.sort_by_key(|line| line.timestamp_ms);
+    Ok(())
+}
+
+fn interactive_edit(document: &mut LrcDocument) -> Result<()> {
+    eprintln!(
+        "LRC edit commands: list, time N MM:SS.xx, shift N MS, text N VALUE, delete N, insert MM:SS.xx VALUE, write"
+    );
+    print_document(document);
+    let stdin = io::stdin();
+    let mut buffer = String::new();
+    loop {
+        eprint!("lrc-edit> ");
+        io::stderr().flush().ok();
+        buffer.clear();
+        if stdin.read_line(&mut buffer)? == 0 {
+            break;
+        }
+        let command = buffer.trim();
+        if command.is_empty() {
+            continue;
+        }
+        if command == "write" || command == "quit" || command == "q" {
+            break;
+        }
+        if command == "list" {
+            print_document(document);
+            continue;
+        }
+        apply_interactive_command(document, command)?;
+    }
+    Ok(())
+}
+
+fn apply_interactive_command(document: &mut LrcDocument, command: &str) -> Result<()> {
+    if let Some(rest) = command.strip_prefix("time ") {
+        let (index, timestamp) = split_index_rest(rest)?;
+        entry_mut(document, index)?.timestamp_ms =
+            parse_lrc_timestamp(timestamp).map_err(anyhow::Error::msg)?;
+    } else if let Some(rest) = command.strip_prefix("shift ") {
+        let (index, offset) = split_index_rest(rest)?;
+        let offset_ms: i64 = offset.parse().context("invalid shift offset")?;
+        let entry = entry_mut(document, index)?;
+        entry.timestamp_ms = (entry.timestamp_ms as i64 + offset_ms).max(0) as u64;
+    } else if let Some(rest) = command.strip_prefix("text ") {
+        let (index, text) = split_index_rest(rest)?;
+        entry_mut(document, index)?.text = text.to_string();
+    } else if let Some(rest) = command.strip_prefix("delete ") {
+        let index: usize = rest.trim().parse().context("invalid delete index")?;
+        if index == 0 || index > document.lines.len() {
+            return Err(anyhow::anyhow!("line index out of range: {index}"));
+        }
+        document.lines.remove(index - 1);
+    } else if let Some(rest) = command.strip_prefix("insert ") {
+        let (timestamp, text) = rest
+            .split_once(char::is_whitespace)
+            .ok_or_else(|| anyhow::anyhow!("usage: insert MM:SS.xx text"))?;
+        document.lines.push(TimedLrcLine {
+            timestamp_ms: parse_lrc_timestamp(timestamp).map_err(anyhow::Error::msg)?,
+            text: text.trim_start().to_string(),
+        });
+    } else {
+        return Err(anyhow::anyhow!("unknown edit command: {command}"));
+    }
+    document.lines.sort_by_key(|line| line.timestamp_ms);
+    print_document(document);
+    Ok(())
+}
+
+fn print_document(document: &LrcDocument) {
+    for (index, line) in document.lines.iter().enumerate() {
+        eprintln!(
+            "{:>3}. [{}]{}",
+            index + 1,
+            format_lrc_timestamp(line.timestamp_ms),
+            line.text
+        );
+    }
+}
+
+fn entry_mut(document: &mut LrcDocument, line_index: usize) -> Result<&mut TimedLrcLine> {
+    if line_index == 0 {
+        return Err(anyhow::anyhow!("line index is 1-based"));
+    }
+    document
+        .lines
+        .get_mut(line_index - 1)
+        .ok_or_else(|| anyhow::anyhow!("line index out of range: {line_index}"))
+}
+
+fn parse_index_value(input: &str) -> Result<(usize, &str)> {
+    let (index, value) = input
+        .split_once('=')
+        .ok_or_else(|| anyhow::anyhow!("expected INDEX=VALUE: {input}"))?;
+    let index = index
+        .trim()
+        .parse()
+        .with_context(|| format!("invalid line index in {input}"))?;
+    Ok((index, value))
+}
+
+fn split_index_rest(input: &str) -> Result<(usize, &str)> {
+    let trimmed = input.trim();
+    let (index, rest) = trimmed
+        .split_once(char::is_whitespace)
+        .ok_or_else(|| anyhow::anyhow!("expected line index and value"))?;
+    let index = index.parse().context("invalid line index")?;
+    Ok((index, rest.trim_start()))
 }
 
 fn read_lyric_lines(path: &PathBuf) -> Result<Vec<String>> {

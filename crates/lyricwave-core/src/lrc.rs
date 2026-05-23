@@ -2,6 +2,18 @@ use std::path::Path;
 
 use thiserror::Error;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimedLrcLine {
+    pub timestamp_ms: u64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LrcDocument {
+    pub metadata: Vec<String>,
+    pub lines: Vec<TimedLrcLine>,
+}
+
 #[derive(Debug, Error)]
 pub enum LrcError {
     #[error("{0}")]
@@ -23,6 +35,52 @@ pub fn shift_lrc_text(input: &str, offset_ms: i64) -> String {
         .collect::<Vec<_>>()
         .join("\n")
         + if input.ends_with('\n') { "\n" } else { "" }
+}
+
+pub fn parse_lrc_document(input: &str) -> LrcDocument {
+    let mut metadata = Vec::new();
+    let mut lines = Vec::new();
+    for line in input.lines() {
+        let mut rest = line;
+        let mut timestamps = Vec::new();
+        while let Some((timestamp, tail)) = parse_leading_timestamp(rest) {
+            timestamps.push(timestamp);
+            rest = tail;
+        }
+        if timestamps.is_empty() {
+            if !line.trim().is_empty() {
+                metadata.push(line.to_string());
+            }
+        } else {
+            lines.extend(timestamps.into_iter().map(|timestamp_ms| TimedLrcLine {
+                timestamp_ms,
+                text: rest.to_string(),
+            }));
+        }
+    }
+    lines.sort_by_key(|line| line.timestamp_ms);
+    LrcDocument { metadata, lines }
+}
+
+pub fn render_lrc_document(document: &LrcDocument) -> String {
+    let mut output = String::new();
+    for line in &document.metadata {
+        output.push_str(line);
+        output.push('\n');
+    }
+    for line in &document.lines {
+        output.push('[');
+        output.push_str(&format_lrc_time(line.timestamp_ms));
+        output.push(']');
+        output.push_str(&line.text);
+        output.push('\n');
+    }
+    output
+}
+
+pub fn parse_lrc_timestamp(timestamp: &str) -> Result<u64, LrcError> {
+    parse_lrc_time(timestamp)
+        .ok_or_else(|| LrcError::Message(format!("invalid LRC timestamp: {timestamp}")))
 }
 
 fn shift_lrc_line(line: &str, offset_ms: i64) -> String {
@@ -94,5 +152,33 @@ mod tests {
             shift_lrc_text("[00:01.00][00:02.00]hello", 1000),
             "[00:02.00][00:03.00]hello"
         );
+    }
+
+    #[test]
+    fn parses_and_renders_lrc_document() {
+        let doc = parse_lrc_document("[ar:Artist]\n[00:02.00]world\n[00:01.50]hello");
+        assert_eq!(doc.metadata, vec!["[ar:Artist]"]);
+        assert_eq!(
+            doc.lines,
+            vec![
+                TimedLrcLine {
+                    timestamp_ms: 1500,
+                    text: "hello".to_string(),
+                },
+                TimedLrcLine {
+                    timestamp_ms: 2000,
+                    text: "world".to_string(),
+                },
+            ]
+        );
+        assert_eq!(
+            render_lrc_document(&doc),
+            "[ar:Artist]\n[00:01.50]hello\n[00:02.00]world\n"
+        );
+    }
+
+    #[test]
+    fn parses_lrc_timestamps() {
+        assert_eq!(parse_lrc_timestamp("01:02.34").unwrap(), 62_340);
     }
 }

@@ -508,6 +508,28 @@ pub enum LyricsCommands {
         #[arg(long)]
         interval_ms: Option<u64>,
     },
+    /// Edit timestamped LRC lines interactively or with scripted operations.
+    Edit {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Set a line timestamp, e.g. 2=00:12.50. Repeatable.
+        #[arg(long)]
+        set_time: Vec<String>,
+        /// Shift one line by milliseconds, e.g. 2=-250. Repeatable.
+        #[arg(long)]
+        shift_line: Vec<String>,
+        /// Replace one line text, e.g. 2=New lyric text. Repeatable.
+        #[arg(long)]
+        set_text: Vec<String>,
+        /// Delete one 1-based line index. Repeatable.
+        #[arg(long)]
+        delete: Vec<usize>,
+        /// Insert a new line, e.g. 00:12.50=New lyric text. Repeatable.
+        #[arg(long)]
+        insert: Vec<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

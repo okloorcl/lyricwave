@@ -331,6 +331,17 @@ fn run() -> Result<()> {
                 player,
                 interval_ms,
             } => commands::lyrics::cue(lyrics_file, out, audio, player, interval_ms)?,
+            LyricsCommands::Edit {
+                input,
+                out,
+                set_time,
+                shift_line,
+                set_text,
+                delete,
+                insert,
+            } => {
+                commands::lyrics::edit(input, out, set_time, shift_line, set_text, delete, insert)?
+            }
         },
         Commands::Music { command } => match command {
             MusicCommands::Identify {
