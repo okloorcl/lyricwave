@@ -266,6 +266,13 @@ lyricwave pipeline run-once \
   --preprocess-audio \
   --target-lang zh \
   --translator-provider passthrough
+
+# capture system audio -> ASR only
+lyricwave pipeline run-once \
+  --seconds 8 \
+  --asr-provider mock \
+  --no-translate \
+  --event-out /tmp/run-once.events.json
 ```
 
 ### 4) Unified A/V Recording (Video Workflow)

@@ -130,6 +130,7 @@ pub fn run_once(
     source_lang: &str,
     target_lang: &str,
     translator_provider: &str,
+    no_translate: bool,
     input_device: Option<String>,
     prefer_loopback: bool,
     sample_rate: Option<u32>,
@@ -144,8 +145,14 @@ pub fn run_once(
         FileAsrBuildContext::from_env(python_bin, vibevoice_dir.cloned(), model_path, openai_model),
     )
     .map_err(anyhow::Error::msg)?;
-    let translator = build_translator(translator_provider, TranslatorBuildContext::from_env())
-        .map_err(anyhow::Error::msg)?;
+    let translator = if no_translate {
+        None
+    } else {
+        Some(
+            build_translator(translator_provider, TranslatorBuildContext::from_env())
+                .map_err(anyhow::Error::msg)?,
+        )
+    };
 
     let explicit_output = audio_out.cloned();
     let generated_temp = explicit_output.is_none();
@@ -187,12 +194,14 @@ pub fn run_once(
         .map_err(anyhow::Error::msg)
         .with_context(|| format!("{} failed for {}", asr.name(), asr_audio_path.display()))?;
     let translated = translator
-        .translate(&source_text, target_lang)
+        .as_ref()
+        .map(|translator| translator.translate(&source_text, target_lang))
+        .transpose()
         .map_err(anyhow::Error::msg)?;
     let duration_ms = capture_duration_ms(&capture_report);
     let event = transcript_event(
         source_text.clone(),
-        Some(translated.clone()),
+        translated.clone(),
         source_lang,
         target_lang,
         duration_ms,
@@ -235,7 +244,7 @@ pub fn run_once(
             "selection_reason": capture_report.selection_reason
         },
         "asr_provider": asr.name(),
-        "translator_provider": translator.name(),
+        "translator_provider": translator.as_ref().map(|translator| translator.name()),
         "source_lang_hint": source_lang,
         "target_lang": target_lang,
         "source_text": source_text,

@@ -454,6 +454,8 @@ pub enum PipelineCommands {
         target_lang: String,
         #[arg(long, default_value = "passthrough")]
         translator_provider: String,
+        #[arg(long, default_value_t = false)]
+        no_translate: bool,
         /// Optional input device hint for capture backend.
         #[arg(long)]
         input_device: Option<String>,

@@ -195,6 +195,12 @@ lyricwave pipeline run-once \
   --preprocess-audio \
   --target-lang zh \
   --translator-provider passthrough
+
+lyricwave pipeline run-once \
+  --seconds 8 \
+  --asr-provider mock \
+  --no-translate \
+  --event-out /tmp/run-once.events.json
 ```
 
 ### 8.2 文件 ASR

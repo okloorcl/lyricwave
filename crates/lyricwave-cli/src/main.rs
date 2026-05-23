@@ -270,6 +270,7 @@ fn run() -> Result<()> {
                 source_lang,
                 target_lang,
                 translator_provider,
+                no_translate,
                 input_device,
                 no_prefer_loopback,
                 sample_rate,
@@ -299,6 +300,7 @@ fn run() -> Result<()> {
                         .translator_provider
                         .as_deref()
                         .unwrap_or(&translator_provider),
+                    no_translate,
                     input_device,
                     !no_prefer_loopback,
                     sample_rate.or(cfg.values.sample_rate),
