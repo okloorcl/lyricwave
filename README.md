@@ -285,16 +285,22 @@ lyricwave pipeline asr-file \
 
 ```bash
 lyricwave server run --host 127.0.0.1 --port 8787
+# Optional auth for every route except /health:
+LYRICWAVE_API_TOKEN=secret lyricwave server run --host 127.0.0.1 --port 8787
+lyricwave server run --host 127.0.0.1 --port 8787 --auth-token secret
 
 curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/providers
+curl -H 'Authorization: Bearer secret' http://127.0.0.1:8787/providers
 curl 'http://127.0.0.1:8787/lyrics/search?q=still%20alive%20portal'
 curl http://127.0.0.1:8787/lyrics/195
 # websocket daemon-style event stream:
 # ws://127.0.0.1:8787/events/ws?text=line1%0Aline2
+# ws://127.0.0.1:8787/events/ws?text=line1%0Aline2&token=secret
 
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
+  -H 'Authorization: Bearer secret' \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
 ```
 

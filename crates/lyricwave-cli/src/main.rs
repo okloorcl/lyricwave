@@ -624,10 +624,14 @@ fn run() -> Result<()> {
             )?,
         },
         Commands::Server { command } => match command {
-            ServerCommands::Run { host, port } => {
+            ServerCommands::Run {
+                host,
+                port,
+                auth_token,
+            } => {
                 let rt =
                     tokio::runtime::Runtime::new().context("failed to create tokio runtime")?;
-                rt.block_on(commands::server::run(&host, port))?;
+                rt.block_on(commands::server::run(&host, port, auth_token))?;
             }
         },
         Commands::Schedule { command } => match command {

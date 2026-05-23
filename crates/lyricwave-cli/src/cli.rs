@@ -863,6 +863,9 @@ pub enum ServerCommands {
         host: String,
         #[arg(long, default_value_t = 8787)]
         port: u16,
+        /// Optional Bearer token for all API routes except /health. Defaults to LYRICWAVE_API_TOKEN.
+        #[arg(long)]
+        auth_token: Option<String>,
     },
 }
 

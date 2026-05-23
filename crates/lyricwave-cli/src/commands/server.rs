@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -20,6 +20,7 @@ use tokio::time::{Duration, sleep};
 #[derive(Clone)]
 struct AppState {
     default_openai_model: String,
+    auth_token: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -61,6 +62,8 @@ struct EventWsQuery {
     target_lang: String,
     #[serde(default = "default_event_interval_ms")]
     interval_ms: u64,
+    /// Optional token for browser WebSocket clients that cannot set Authorization headers.
+    token: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -68,9 +71,12 @@ struct ErrorBody {
     error: String,
 }
 
-pub async fn run(host: &str, port: u16) -> Result<()> {
+pub async fn run(host: &str, port: u16, auth_token: Option<String>) -> Result<()> {
     let state = AppState {
         default_openai_model: "whisper-1".to_string(),
+        auth_token: auth_token
+            .or_else(|| std::env::var("LYRICWAVE_API_TOKEN").ok())
+            .filter(|token| !token.trim().is_empty()),
     };
     let app = Router::new()
         .route("/health", get(health))
@@ -100,17 +106,23 @@ async fn health() -> Json<serde_json::Value> {
     }))
 }
 
-async fn providers() -> Json<serde_json::Value> {
-    Json(json!({
+async fn providers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
+    Ok(Json(json!({
         "file_asr": asr_file_providers().into_iter().map(provider_json).collect::<Vec<_>>(),
         "translator": translator_providers().into_iter().map(provider_json).collect::<Vec<_>>()
-    }))
+    })))
 }
 
 async fn asr_file(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(request): Json<AsrFileRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
     tokio::task::spawn_blocking(move || transcribe(request, state))
         .await
         .map_err(|err| ApiError::internal(format!("ASR task failed: {err}")))?
@@ -118,8 +130,11 @@ async fn asr_file(
 }
 
 async fn lyrics_search(
+    State(state): State<AppState>,
+    headers: HeaderMap,
     Query(query): Query<LyricsSearchQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
     tokio::task::spawn_blocking(move || {
         let mut records = LrcLibClient::new()
             .search(
@@ -142,7 +157,12 @@ async fn lyrics_search(
     .map(Json)
 }
 
-async fn lyrics_get(Path(id): Path<u64>) -> Result<Json<serde_json::Value>, ApiError> {
+async fn lyrics_get(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<u64>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_auth_header(&state, &headers)?;
     tokio::task::spawn_blocking(move || {
         LrcLibClient::new()
             .get_by_id(id)
@@ -154,8 +174,16 @@ async fn lyrics_get(Path(id): Path<u64>) -> Result<Json<serde_json::Value>, ApiE
     .map(Json)
 }
 
-async fn events_ws(Query(query): Query<EventWsQuery>, ws: WebSocketUpgrade) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| stream_events(socket, query))
+async fn events_ws(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<EventWsQuery>,
+    ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+    require_auth_header_or_query(&state, &headers, query.token.as_deref())?;
+    Ok(ws
+        .on_upgrade(move |socket| stream_events(socket, query))
+        .into_response())
 }
 
 async fn stream_events(mut socket: WebSocket, query: EventWsQuery) {
@@ -272,6 +300,30 @@ fn provider_json(provider: lyricwave_core::pipeline::ProviderDescriptor) -> serd
     })
 }
 
+fn require_auth_header(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    require_auth_header_or_query(state, headers, None)
+}
+
+fn require_auth_header_or_query(
+    state: &AppState,
+    headers: &HeaderMap,
+    query_token: Option<&str>,
+) -> Result<(), ApiError> {
+    let Some(expected) = &state.auth_token else {
+        return Ok(());
+    };
+    let bearer = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim);
+    if bearer == Some(expected.as_str()) || query_token.map(str::trim) == Some(expected.as_str()) {
+        Ok(())
+    } else {
+        Err(ApiError::unauthorized())
+    }
+}
+
 fn default_asr_provider() -> String {
     "vibevoice".to_string()
 }
@@ -306,6 +358,13 @@ struct ApiError {
 }
 
 impl ApiError {
+    fn unauthorized() -> Self {
+        Self {
+            status: StatusCode::UNAUTHORIZED,
+            message: "missing or invalid API token".to_string(),
+        }
+    }
+
     fn bad_request(message: String) -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
