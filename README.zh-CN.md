@@ -252,6 +252,7 @@ lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --off
 ```bash
 # 需要安装 Chromaprint fpcalc，并准备 AcoustID application API key
 ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
+ACOUSTID_API_KEY=... lyricwave music lyrics --audio captured.wav --out-lrc matched.lrc --pretty
 ```
 
 ## CI 与发版

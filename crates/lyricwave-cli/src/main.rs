@@ -302,6 +302,13 @@ fn run() -> Result<()> {
                 fpcalc_bin,
                 pretty,
             } => commands::music::identify(audio, api_key, fpcalc_bin, pretty)?,
+            MusicCommands::Lyrics {
+                audio,
+                api_key,
+                fpcalc_bin,
+                out_lrc,
+                pretty,
+            } => commands::music::lyrics(audio, api_key, fpcalc_bin, out_lrc, pretty)?,
         },
         Commands::Daemon { command } => match command {
             DaemonCommands::Run {
