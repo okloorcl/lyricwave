@@ -479,6 +479,21 @@ pub enum PipelineCommands {
         #[arg(long)]
         event_out: Option<PathBuf>,
     },
+    /// Render transcript event JSON as subtitles/lyrics.
+    EventsToSubtitles {
+        /// JSON file containing an array of TranscriptEvent objects.
+        #[arg(long)]
+        events: PathBuf,
+        /// Output subtitle/lyrics file path.
+        #[arg(long)]
+        out: PathBuf,
+        /// Subtitle/lyrics file format.
+        #[arg(long, value_enum, default_value_t = SubtitleFormatArg::Srt)]
+        subtitle_format: SubtitleFormatArg,
+        /// Which text to write to subtitle/lyrics files.
+        #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
+        subtitle_text: SubtitleTextArg,
+    },
 }
 
 #[derive(Subcommand, Debug)]

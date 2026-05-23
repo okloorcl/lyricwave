@@ -262,6 +262,36 @@ pub fn run_once(
     Ok(())
 }
 
+pub fn events_to_subtitles(
+    events_path: &Path,
+    out: &Path,
+    subtitle_format: SubtitleFormat,
+    subtitle_text: SubtitleText,
+) -> Result<()> {
+    let text = std::fs::read_to_string(events_path)
+        .with_context(|| format!("failed to read {}", events_path.display()))?;
+    let events: Vec<TranscriptEvent> = serde_json::from_str(&text)
+        .with_context(|| format!("failed to parse {}", events_path.display()))?;
+    if events.is_empty() {
+        return Err(anyhow::anyhow!(
+            "event file has no transcript events: {}",
+            events_path.display()
+        ));
+    }
+    write_subtitles(out, &events, subtitle_format, subtitle_text)
+        .with_context(|| format!("failed to write subtitles to {}", out.display()))?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&json!({
+            "event_file": events_path.display().to_string(),
+            "subtitle_file": out.display().to_string(),
+            "events": events.len(),
+            "format": subtitle_format_name(subtitle_format),
+        }))?
+    );
+    Ok(())
+}
+
 fn temp_capture_path() -> PathBuf {
     let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -299,6 +329,14 @@ fn transcript_event(
 fn write_transcript_events(path: &Path, events: &[TranscriptEvent]) -> Result<()> {
     let text = serde_json::to_string_pretty(events)?;
     std::fs::write(path, text).with_context(|| format!("failed to write {}", path.display()))
+}
+
+fn subtitle_format_name(format: SubtitleFormat) -> &'static str {
+    match format {
+        SubtitleFormat::Srt => "srt",
+        SubtitleFormat::Vtt => "vtt",
+        SubtitleFormat::Lrc => "lrc",
+    }
 }
 
 fn capture_duration_ms(report: &lyricwave_core::audio::CaptureReport) -> u64 {

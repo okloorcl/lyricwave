@@ -311,6 +311,17 @@ fn run() -> Result<()> {
                     event_out.as_ref(),
                 )?
             }
+            PipelineCommands::EventsToSubtitles {
+                events,
+                out,
+                subtitle_format,
+                subtitle_text,
+            } => commands::pipeline::events_to_subtitles(
+                &events,
+                &out,
+                subtitle_format.into(),
+                subtitle_text.into(),
+            )?,
         },
         Commands::Lyrics { command } => match command {
             LyricsCommands::Search {

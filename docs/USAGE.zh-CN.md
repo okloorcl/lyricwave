@@ -201,6 +201,11 @@ lyricwave pipeline run-once \
   --asr-provider mock \
   --no-translate \
   --event-out /tmp/run-once.events.json
+
+lyricwave pipeline events-to-subtitles \
+  --events /tmp/run-once.events.json \
+  --out /tmp/run-once.srt \
+  --subtitle-format srt
 ```
 
 ### 8.2 文件 ASR
