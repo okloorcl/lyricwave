@@ -91,7 +91,7 @@ cargo build --workspace --release
 
 ### Daemon
 - For developers building a live overlay/client, not required for normal recording usage
-- `daemon run`: print real events from `--text`, `--text-file`, `--audio`, or stdin
+- `daemon run`: print real events from `--text`, `--text-file`, `--audio`, or stdin; optionally save transcript events with `--event-out`
 - `daemon serve`: expose real text/audio ASR events over TCP for external clients
 - `daemon live`: capture system audio in chunks, run file ASR, and emit transcript JSON events
 

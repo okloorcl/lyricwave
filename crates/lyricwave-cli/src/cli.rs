@@ -748,6 +748,9 @@ pub enum DaemonCommands {
         /// Maximum number of events to emit after sources are collected.
         #[arg(long)]
         count: Option<u32>,
+        /// Optional JSON output path for collected transcript events.
+        #[arg(long)]
+        event_out: Option<PathBuf>,
     },
     /// Serve daemon events over TCP JSON lines for overlay clients.
     Serve {

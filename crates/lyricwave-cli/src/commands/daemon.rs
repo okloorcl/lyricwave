@@ -37,6 +37,7 @@ pub fn run(
     no_translate: bool,
     interval_ms: u64,
     count: Option<u32>,
+    event_out: Option<&PathBuf>,
 ) -> Result<()> {
     let sources = collect_sources(text, text_file, audio, true)?;
     emit_event(&DaemonEvent::Status {
@@ -57,6 +58,10 @@ pub fn run(
         no_translate,
         count,
     )?;
+
+    if let Some(path) = event_out {
+        write_transcript_events(path, &events)?;
+    }
 
     for event in events {
         emit_event(&DaemonEvent::Transcript {
@@ -399,6 +404,7 @@ fn build_events(
 
     let limit = count.unwrap_or(u32::MAX) as usize;
     let mut events = Vec::new();
+    let mut cursor_ms = 0u64;
     for source in sources.iter().take(limit) {
         let (text, duration_ms) = match source {
             DaemonSource::Text(text) => (text.clone(), default_text_duration_ms()),
@@ -427,18 +433,55 @@ fn build_events(
             translated_text,
             source_language: Some(LanguageTag(source_lang.to_string())),
             target_language: Some(LanguageTag(target_lang.to_string())),
-            start_ms: 0,
-            end_ms: duration_ms.max(1),
+            start_ms: cursor_ms,
+            end_ms: cursor_ms + duration_ms.max(1),
             is_final: true,
         });
+        cursor_ms += duration_ms.max(1);
     }
 
     Ok(events)
 }
 
+fn write_transcript_events(path: &Path, events: &[TranscriptEvent]) -> Result<()> {
+    let text = serde_json::to_string_pretty(events)?;
+    std::fs::write(path, text).with_context(|| format!("failed to write {}", path.display()))
+}
+
 fn emit_event(event: &DaemonEvent) -> Result<()> {
     println!("{}", serde_json::to_string(event)?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn daemon_text_events_advance_timeline() {
+        let events = build_events(
+            &[
+                DaemonSource::Text("one".to_string()),
+                DaemonSource::Text("two".to_string()),
+            ],
+            "mock",
+            None,
+            "model",
+            "python",
+            "whisper-1",
+            "auto",
+            "zh",
+            "passthrough",
+            true,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(events[0].start_ms, 0);
+        assert_eq!(events[0].end_ms, default_text_duration_ms());
+        assert_eq!(events[1].start_ms, default_text_duration_ms());
+        assert_eq!(events[1].end_ms, default_text_duration_ms() * 2);
+    }
 }
 
 fn send_line(tx: &broadcast::Sender<String>, event: &DaemonEvent) {

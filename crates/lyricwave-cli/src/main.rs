@@ -456,6 +456,7 @@ fn run() -> Result<()> {
                 no_translate,
                 interval_ms,
                 count,
+                event_out,
             } => commands::daemon::run(
                 text,
                 text_file.as_ref(),
@@ -474,6 +475,7 @@ fn run() -> Result<()> {
                 no_translate,
                 interval_ms,
                 count,
+                event_out.as_ref(),
             )?,
             DaemonCommands::Serve {
                 text,

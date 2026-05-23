@@ -245,7 +245,7 @@ GROQ_API_KEY=... lyricwave pipeline asr-file \
 - 如果你只想录音、录屏、ASR，直接跳过这一节即可。
 
 两个命令的区别：
-- `daemon run`：从 `--text`、`--text-file`、`--audio` 或 stdin 读取真实事件源，并在终端输出 JSON lines。
+- `daemon run`：从 `--text`、`--text-file`、`--audio` 或 stdin 读取真实事件源，在终端输出 JSON lines，也可以用 `--event-out` 保存事件。
 - `daemon serve`：启动一个 TCP 服务，把文本/音频 ASR 事件推送给别的程序。
 
 常见场景：
@@ -253,6 +253,7 @@ GROQ_API_KEY=... lyricwave pipeline asr-file \
 
 ```bash
 lyricwave daemon run --text "hello world" --target-lang zh --no-translate
+lyricwave daemon run --text "hello" --text "world" --no-translate --event-out /tmp/daemon.events.json
 lyricwave daemon run --audio /path/audio.wav --asr-provider openai --target-lang zh
 lyricwave daemon serve --text-file lines.txt --host 127.0.0.1 --port 7878 --target-lang zh
 ```
