@@ -296,6 +296,7 @@ lyricwave lyrics edit --input timed.lrc --out fixed.lrc --set-time 2=00:12.50 --
 # 需要安装 Chromaprint fpcalc，并准备 AcoustID application API key
 ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
 ACOUSTID_API_KEY=... lyricwave music lyrics --audio captured.wav --out-lrc matched.lrc --pretty
+ACOUSTID_API_KEY=... lyricwave music tag --audio captured.wav --out tagged.wav --include-lyrics --pretty
 ```
 
 ## 定时、插件与媒体工具

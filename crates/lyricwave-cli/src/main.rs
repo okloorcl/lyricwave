@@ -358,6 +358,23 @@ fn run() -> Result<()> {
                 out_lrc,
                 pretty,
             } => commands::music::lyrics(audio, api_key, fpcalc_bin, out_lrc, pretty)?,
+            MusicCommands::Tag {
+                audio,
+                out,
+                api_key,
+                fpcalc_bin,
+                include_lyrics,
+                comment,
+                pretty,
+            } => commands::music::tag(
+                audio,
+                out,
+                api_key,
+                fpcalc_bin,
+                include_lyrics,
+                comment,
+                pretty,
+            )?,
         },
         Commands::Media { command } => match command {
             MediaCommands::Convert {

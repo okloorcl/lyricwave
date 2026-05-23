@@ -359,4 +359,5 @@ lyricwave lyrics edit --input timed.lrc --out fixed.lrc --set-time 2=00:12.50 --
 ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
 lyricwave music identify --audio captured.wav --api-key "$ACOUSTID_API_KEY" --fpcalc-bin fpcalc
 ACOUSTID_API_KEY=... lyricwave music lyrics --audio captured.wav --out-lrc matched.lrc --pretty
+ACOUSTID_API_KEY=... lyricwave music tag --audio captured.wav --out tagged.wav --include-lyrics --pretty
 ```

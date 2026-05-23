@@ -566,6 +566,27 @@ pub enum MusicCommands {
         #[arg(long, default_value_t = false)]
         pretty: bool,
     },
+    /// Identify a song and write recognized metadata into an audio file.
+    Tag {
+        #[arg(long)]
+        audio: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// AcoustID application API key. Defaults to ACOUSTID_API_KEY.
+        #[arg(long)]
+        api_key: Option<String>,
+        /// Path to fpcalc binary from Chromaprint.
+        #[arg(long, default_value = "fpcalc")]
+        fpcalc_bin: String,
+        /// Search LRCLIB and embed synced/plain lyrics when available.
+        #[arg(long, default_value_t = false)]
+        include_lyrics: bool,
+        /// Optional comment metadata.
+        #[arg(long)]
+        comment: Option<String>,
+        #[arg(long, default_value_t = false)]
+        pretty: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
