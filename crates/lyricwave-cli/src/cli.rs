@@ -512,6 +512,18 @@ pub enum LyricsCommands {
         #[arg(long)]
         offset_ms: i64,
     },
+    /// Export timestamped LRC lyrics as SRT, VTT, or normalized LRC.
+    Export {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, value_enum, default_value_t = SubtitleFormatArg::Srt)]
+        format: SubtitleFormatArg,
+        /// Duration for the final cue when there is no next timestamp.
+        #[arg(long, default_value_t = 3_000)]
+        default_duration_ms: u64,
+    },
     /// Cue plain lyric lines into a timestamped LRC file.
     Cue {
         /// Plain lyric text file, one line per lyric row.

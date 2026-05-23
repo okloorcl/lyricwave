@@ -9,6 +9,8 @@ use lyricwave_core::lrc::{
     shift_lrc_file,
 };
 use lyricwave_core::lyrics::LrcLibClient;
+use lyricwave_core::pipeline::TranscriptEvent;
+use lyricwave_core::subtitles::{SubtitleFormat, SubtitleText, write_subtitles};
 
 pub fn search(
     query: Option<String>,
@@ -60,6 +62,45 @@ pub fn shift(input: PathBuf, out: PathBuf, offset_ms: i64) -> Result<()> {
             "input_file": input.display().to_string(),
             "output_file": out.display().to_string(),
             "offset_ms": offset_ms
+        }))?
+    );
+    Ok(())
+}
+
+pub fn export(
+    input: PathBuf,
+    out: PathBuf,
+    format: SubtitleFormat,
+    default_duration_ms: u64,
+) -> Result<()> {
+    if default_duration_ms == 0 {
+        return Err(anyhow::anyhow!(
+            "--default-duration-ms must be greater than 0"
+        ));
+    }
+    let text = std::fs::read_to_string(&input)
+        .with_context(|| format!("failed to read {}", input.display()))?;
+    let document = parse_lrc_document(&text);
+    if document.lines.is_empty() {
+        return Err(anyhow::anyhow!(
+            "LRC file has no timestamped lyric lines: {}",
+            input.display()
+        ));
+    }
+    let events = lrc_events(&document, default_duration_ms);
+    write_subtitles(&out, &events, format, SubtitleText::Source)
+        .with_context(|| format!("failed to write {}", out.display()))?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "input_file": input.display().to_string(),
+            "output_file": out.display().to_string(),
+            "lines": events.len(),
+            "format": match format {
+                SubtitleFormat::Srt => "srt",
+                SubtitleFormat::Vtt => "vtt",
+                SubtitleFormat::Lrc => "lrc",
+            }
         }))?
     );
     Ok(())
@@ -353,6 +394,30 @@ fn read_lyric_lines(path: &PathBuf) -> Result<Vec<String>> {
         .collect())
 }
 
+fn lrc_events(document: &LrcDocument, default_duration_ms: u64) -> Vec<TranscriptEvent> {
+    document
+        .lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| {
+            let next_start = document
+                .lines
+                .get(index + 1)
+                .map(|next| next.timestamp_ms)
+                .unwrap_or(line.timestamp_ms + default_duration_ms);
+            TranscriptEvent {
+                source_text: line.text.clone(),
+                translated_text: None,
+                source_language: None,
+                target_language: None,
+                start_ms: line.timestamp_ms,
+                end_ms: next_start.max(line.timestamp_ms + 1),
+                is_final: true,
+            }
+        })
+        .collect()
+}
+
 fn print_karaoke_line(
     index: usize,
     total: usize,
@@ -449,5 +514,15 @@ mod tests {
     fn shifted_timestamp_clamps_to_zero() {
         assert_eq!(shifted_timestamp_ms(250, -500), 0);
         assert_eq!(shifted_timestamp_ms(250, 500), 750);
+    }
+
+    #[test]
+    fn lrc_events_use_next_timestamp_as_end() {
+        let document = parse_lrc_document("[00:01.00]first\n[00:03.00]second\n");
+        let events = lrc_events(&document, 2_500);
+        assert_eq!(events[0].start_ms, 1_000);
+        assert_eq!(events[0].end_ms, 3_000);
+        assert_eq!(events[1].start_ms, 3_000);
+        assert_eq!(events[1].end_ms, 5_500);
     }
 }

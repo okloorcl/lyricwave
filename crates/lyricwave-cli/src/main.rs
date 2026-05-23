@@ -332,6 +332,12 @@ fn run() -> Result<()> {
                 out,
                 offset_ms,
             } => commands::lyrics::shift(input, out, offset_ms)?,
+            LyricsCommands::Export {
+                input,
+                out,
+                format,
+                default_duration_ms,
+            } => commands::lyrics::export(input, out, format.into(), default_duration_ms)?,
             LyricsCommands::Cue {
                 lyrics_file,
                 out,
