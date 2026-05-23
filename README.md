@@ -85,19 +85,22 @@ cargo build --workspace --release
 - translators: `mock`, `passthrough`, `deepl`, `libretranslate`
 - subtitle/lyrics export: SRT, VTT, LRC
 - one-shot pipeline command (`pipeline run-once`)
+- OpenAI text post-processing (`ai text`) for summaries, lyric polishing, translation polishing, and analysis
 
 ### Daemon
 - For developers building a live overlay/client, not required for normal recording usage
 - `daemon run`: print real events from `--text`, `--text-file`, `--audio`, or stdin
 - `daemon serve`: expose real text/audio ASR events over TCP for external clients
+- `daemon live`: capture system audio in chunks, run file ASR, and emit transcript JSON events
 
 ### Local HTTP API
 - `server run`: local JSON API for agents and other tools
-- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`
+- endpoints: `GET /health`, `GET /providers`, `POST /asr-file`, `GET /lyrics/search`, `GET /lyrics/{id}`, `GET /events/ws`
 
 ### Lyrics Database
 - LRCLIB search and fetch commands
 - save synchronized lyrics as `.lrc`
+- LRC timestamp shifting and cue timing (`lyrics shift`, `lyrics cue`)
 
 ### Music Recognition
 - `fpcalc` + AcoustID lookup
@@ -115,6 +118,11 @@ cargo build --workspace --release
   - visual-only session
   - audio + visual parallel session
 - optional ffmpeg mux output (`--mux-out`)
+
+### Utilities
+- scheduled nested Lyricwave command runner (`schedule command`)
+- external command plugin discovery and execution (`plugin list`, `plugin run`)
+- FFmpeg media conversion and subtitle soft/hard muxing (`media convert`, `media subtitles`)
 
 ## Four Core Functions
 
@@ -282,10 +290,27 @@ curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/providers
 curl 'http://127.0.0.1:8787/lyrics/search?q=still%20alive%20portal'
 curl http://127.0.0.1:8787/lyrics/195
+# websocket daemon-style event stream:
+# ws://127.0.0.1:8787/events/ws?text=line1%0Aline2
 
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+```
+
+## AI Text Processing
+
+```bash
+OPENAI_API_KEY=... lyricwave ai text \
+  --task summarize \
+  --input-file transcript.txt \
+  --out summary.md
+
+OPENAI_API_KEY=... lyricwave ai text \
+  --task translate-polish \
+  --target-lang zh \
+  --input-file lyrics.txt \
+  --out lyrics.zh.txt
 ```
 
 ## Lyrics Database
@@ -295,6 +320,7 @@ lyricwave lyrics search --query "still alive portal" --pretty
 lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --offset-ms -250
+lyricwave lyrics cue --lyrics-file plain-lyrics.txt --out timed.lrc --interval-ms 1800
 ```
 
 ## Music Recognition
@@ -303,6 +329,19 @@ lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --off
 # Requires Chromaprint fpcalc and an AcoustID application API key
 ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
 ACOUSTID_API_KEY=... lyricwave music lyrics --audio captured.wav --out-lrc matched.lrc --pretty
+```
+
+## Scheduling, Plugins, And Media Utilities
+
+```bash
+lyricwave schedule command --delay-seconds 60 -- pipeline run-once --seconds 10 --asr-provider openai
+
+lyricwave plugin list --plugin-dir ./plugins
+lyricwave plugin run --plugin-dir ./plugins my-plugin command-id -- extra args
+
+lyricwave media convert --input input.wav --out output.opus --audio-codec libopus
+lyricwave media subtitles --input video.mp4 --subtitles timed.srt --out subtitled.mkv --mode soft
+lyricwave media subtitles --input video.mp4 --subtitles timed.srt --out burned.mp4 --mode burn
 ```
 
 ## CI And Release
