@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use lyricwave_core::audio::CaptureFormat;
+use lyricwave_core::subtitles::{SubtitleFormat, SubtitleText};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -230,6 +231,15 @@ pub enum PipelineCommands {
         translator_provider: String,
         #[arg(long, default_value_t = false)]
         no_translate: bool,
+        /// Optional subtitle/lyrics output path.
+        #[arg(long)]
+        subtitle_out: Option<PathBuf>,
+        /// Subtitle/lyrics file format.
+        #[arg(long, value_enum, default_value_t = SubtitleFormatArg::Srt)]
+        subtitle_format: SubtitleFormatArg,
+        /// Which text to write to subtitle/lyrics files.
+        #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
+        subtitle_text: SubtitleTextArg,
     },
     /// End-to-end one-shot flow: capture system audio, transcribe, then translate.
     RunOnce {
@@ -268,6 +278,15 @@ pub enum PipelineCommands {
         sample_rate: Option<u32>,
         #[arg(long)]
         channels: Option<u16>,
+        /// Optional subtitle/lyrics output path.
+        #[arg(long)]
+        subtitle_out: Option<PathBuf>,
+        /// Subtitle/lyrics file format.
+        #[arg(long, value_enum, default_value_t = SubtitleFormatArg::Srt)]
+        subtitle_format: SubtitleFormatArg,
+        /// Which text to write to subtitle/lyrics files.
+        #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
+        subtitle_text: SubtitleTextArg,
     },
 }
 
@@ -434,6 +453,20 @@ pub enum FileFormatArg {
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum SubtitleFormatArg {
+    Srt,
+    Vtt,
+    Lrc,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum SubtitleTextArg {
+    Source,
+    Translation,
+    Both,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum LogLevelArg {
     Error,
     Warn,
@@ -458,6 +491,26 @@ impl From<FileFormatArg> for CaptureFormat {
     fn from(value: FileFormatArg) -> Self {
         match value {
             FileFormatArg::Wav => CaptureFormat::Wav,
+        }
+    }
+}
+
+impl From<SubtitleFormatArg> for SubtitleFormat {
+    fn from(value: SubtitleFormatArg) -> Self {
+        match value {
+            SubtitleFormatArg::Srt => SubtitleFormat::Srt,
+            SubtitleFormatArg::Vtt => SubtitleFormat::Vtt,
+            SubtitleFormatArg::Lrc => SubtitleFormat::Lrc,
+        }
+    }
+}
+
+impl From<SubtitleTextArg> for SubtitleText {
+    fn from(value: SubtitleTextArg) -> Self {
+        match value {
+            SubtitleTextArg::Source => SubtitleText::Source,
+            SubtitleTextArg::Translation => SubtitleText::Translation,
+            SubtitleTextArg::Both => SubtitleText::Both,
         }
     }
 }

@@ -164,6 +164,9 @@ fn run() -> Result<()> {
                 target_lang,
                 translator_provider,
                 no_translate,
+                subtitle_out,
+                subtitle_format,
+                subtitle_text,
             } => commands::pipeline::asr_file(
                 &audio,
                 cfg.values.asr_provider.as_deref().unwrap_or(&asr_provider),
@@ -177,6 +180,9 @@ fn run() -> Result<()> {
                     .as_deref()
                     .unwrap_or(&translator_provider),
                 no_translate,
+                subtitle_out.as_ref(),
+                subtitle_format.into(),
+                subtitle_text.into(),
             )?,
             PipelineCommands::RunOnce {
                 seconds,
@@ -193,6 +199,9 @@ fn run() -> Result<()> {
                 no_prefer_loopback,
                 sample_rate,
                 channels,
+                subtitle_out,
+                subtitle_format,
+                subtitle_text,
             } => {
                 let backend = build_backend(&cli.audio_backend)?;
                 commands::pipeline::run_once(
@@ -214,6 +223,9 @@ fn run() -> Result<()> {
                     !no_prefer_loopback,
                     sample_rate.or(cfg.values.sample_rate),
                     channels.or(cfg.values.channels),
+                    subtitle_out.as_ref(),
+                    subtitle_format.into(),
+                    subtitle_text.into(),
                 )?
             }
         },

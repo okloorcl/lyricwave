@@ -4,10 +4,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use lyricwave_core::audio::{AudioBackend, CaptureFormat};
 use lyricwave_core::pipeline::{
-    FileAsrBuildContext, MockAsrProvider, MockTranslatorProvider, TranslatorBuildContext,
-    build_file_asr, build_text_asr, build_translator,
+    FileAsrBuildContext, LanguageTag, MockAsrProvider, MockTranslatorProvider, TranscriptEvent,
+    TranslatorBuildContext, build_file_asr, build_text_asr, build_translator,
 };
 use lyricwave_core::service::PipelineService;
+use lyricwave_core::subtitles::{SubtitleFormat, SubtitleText, write_subtitles};
 use serde_json::json;
 
 use crate::commands::capture;
@@ -49,6 +50,9 @@ pub fn asr_file(
     target_lang: &str,
     translator_provider: &str,
     no_translate: bool,
+    subtitle_out: Option<&PathBuf>,
+    subtitle_format: SubtitleFormat,
+    subtitle_text: SubtitleText,
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
@@ -68,7 +72,7 @@ pub fn asr_file(
     println!("asr_provider: {}", asr.name());
     println!("source: {source_text}");
 
-    if !no_translate {
+    let translated = if !no_translate {
         let translator = build_translator(translator_provider, TranslatorBuildContext::from_env())
             .map_err(anyhow::Error::msg)?;
         let translated = translator
@@ -76,10 +80,27 @@ pub fn asr_file(
             .map_err(anyhow::Error::msg)?;
         println!("translator: {}", translator.name());
         println!("translation: {translated}");
-    }
+        Some(translated)
+    } else {
+        None
+    };
 
     println!("source_lang_hint: {source_lang}");
     println!("target_lang: {target_lang}");
+
+    if let Some(path) = subtitle_out {
+        let duration_ms = audio_duration_ms(audio).unwrap_or(default_subtitle_duration_ms());
+        let event = transcript_event(
+            source_text.clone(),
+            translated,
+            source_lang,
+            target_lang,
+            duration_ms,
+        );
+        write_subtitles(path, &[event], subtitle_format, subtitle_text)
+            .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
+        println!("subtitle_file: {}", path.display());
+    }
     Ok(())
 }
 
@@ -100,6 +121,9 @@ pub fn run_once(
     prefer_loopback: bool,
     sample_rate: Option<u32>,
     channels: Option<u16>,
+    subtitle_out: Option<&PathBuf>,
+    subtitle_format: SubtitleFormat,
+    subtitle_text: SubtitleText,
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
@@ -136,9 +160,25 @@ pub fn run_once(
     let translated = translator
         .translate(&source_text, target_lang)
         .map_err(anyhow::Error::msg)?;
+    let subtitle_file = if let Some(path) = subtitle_out {
+        let duration_ms = capture_duration_ms(&capture_report);
+        let event = transcript_event(
+            source_text.clone(),
+            Some(translated.clone()),
+            source_lang,
+            target_lang,
+            duration_ms,
+        );
+        write_subtitles(path, &[event], subtitle_format, subtitle_text)
+            .with_context(|| format!("failed to write subtitles to {}", path.display()))?;
+        Some(path.display().to_string())
+    } else {
+        None
+    };
 
     let output = json!({
         "capture_file": capture_path.display().to_string(),
+        "subtitle_file": subtitle_file,
         "capture": {
             "samples": capture_report.captured_samples,
             "sample_rate": capture_report.sample_rate,
@@ -174,4 +214,48 @@ fn temp_capture_path() -> PathBuf {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("lyricwave-capture-{ms}.wav"))
+}
+
+fn transcript_event(
+    source_text: String,
+    translated_text: Option<String>,
+    source_lang: &str,
+    target_lang: &str,
+    duration_ms: u64,
+) -> TranscriptEvent {
+    TranscriptEvent {
+        source_text,
+        translated_text,
+        source_language: Some(LanguageTag(source_lang.to_string())),
+        target_language: Some(LanguageTag(target_lang.to_string())),
+        start_ms: 0,
+        end_ms: duration_ms.max(1),
+        is_final: true,
+    }
+}
+
+fn capture_duration_ms(report: &lyricwave_core::audio::CaptureReport) -> u64 {
+    if report.sample_rate == 0 || report.channels == 0 {
+        return default_subtitle_duration_ms();
+    }
+
+    ((report.captured_samples as f64 / report.channels as f64 / report.sample_rate as f64) * 1000.0)
+        .round() as u64
+}
+
+fn audio_duration_ms(path: &Path) -> Option<u64> {
+    let reader = hound::WavReader::open(path).ok()?;
+    let spec = reader.spec();
+    if spec.sample_rate == 0 || spec.channels == 0 {
+        return None;
+    }
+
+    Some(
+        ((reader.duration() as f64 / spec.channels as f64 / spec.sample_rate as f64) * 1000.0)
+            .round() as u64,
+    )
+}
+
+fn default_subtitle_duration_ms() -> u64 {
+    5_000
 }
