@@ -352,7 +352,7 @@ curl http://127.0.0.1:8787/lyrics/195
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -H 'Authorization: Bearer secret' \
-  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+  -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true,"subtitle_out":"/tmp/audio.srt","event_out":"/tmp/audio.events.json"}'
 
 curl -X POST http://127.0.0.1:8787/ai-text \
   -H 'content-type: application/json' \

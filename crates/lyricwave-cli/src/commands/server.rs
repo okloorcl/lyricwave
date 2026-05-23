@@ -15,6 +15,7 @@ use lyricwave_core::pipeline::{
     DaemonEvent, FileAsrBuildContext, LanguageTag, TranscriptEvent, TranslatorBuildContext,
     asr_file_providers, build_file_asr, build_translator, translator_providers,
 };
+use lyricwave_core::subtitles::{SubtitleFormat, SubtitleText, write_subtitles};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::time::{Duration, sleep};
@@ -36,12 +37,18 @@ struct AsrFileRequest {
     #[serde(default = "default_python_bin")]
     python_bin: String,
     openai_model: Option<String>,
+    #[serde(default = "default_source_lang")]
+    source_lang: String,
     #[serde(default = "default_target_lang")]
     target_lang: String,
     #[serde(default = "default_translator_provider")]
     translator_provider: String,
     #[serde(default)]
     no_translate: bool,
+    subtitle_out: Option<PathBuf>,
+    subtitle_format: Option<String>,
+    subtitle_text: Option<String>,
+    event_out: Option<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -494,11 +501,42 @@ fn transcribe(request: AsrFileRequest, state: AppState) -> Result<serde_json::Va
         Some(request.translator_provider)
     };
 
+    let duration_ms = audio_duration_ms(&request.audio).unwrap_or(default_subtitle_duration_ms());
+    let event = transcript_event(
+        source_text.clone(),
+        translated_text.clone(),
+        &request.source_lang,
+        &request.target_lang,
+        0,
+        duration_ms.max(1),
+    );
+    let subtitle_file = if let Some(path) = &request.subtitle_out {
+        let format = parse_subtitle_format(request.subtitle_format.as_deref())?;
+        let text = parse_subtitle_text(request.subtitle_text.as_deref())?;
+        write_subtitles(path, std::slice::from_ref(&event), format, text)
+            .map_err(|err| ApiError::bad_request(format!("failed to write subtitles: {err}")))?;
+        Some(path.display().to_string())
+    } else {
+        None
+    };
+    let event_file = if let Some(path) = &request.event_out {
+        let text = serde_json::to_string_pretty(std::slice::from_ref(&event))
+            .map_err(|err| ApiError::internal(format!("failed to encode events: {err}")))?;
+        std::fs::write(path, text)
+            .map_err(|err| ApiError::bad_request(format!("failed to write events: {err}")))?;
+        Some(path.display().to_string())
+    } else {
+        None
+    };
+
     Ok(json!({
         "audio": request.audio.display().to_string(),
         "asr_provider": asr.name(),
         "translator_provider": translator_provider,
+        "source_lang_hint": request.source_lang,
         "target_lang": request.target_lang,
+        "subtitle_file": subtitle_file,
+        "event_file": event_file,
         "source_text": source_text,
         "translated_text": translated_text,
     }))
@@ -567,6 +605,28 @@ fn provider_json(provider: lyricwave_core::pipeline::ProviderDescriptor) -> serd
         "requires_setup": provider.requires_setup,
         "note": provider.note,
     })
+}
+
+fn parse_subtitle_format(value: Option<&str>) -> Result<SubtitleFormat, ApiError> {
+    match value.unwrap_or("srt").to_ascii_lowercase().as_str() {
+        "srt" => Ok(SubtitleFormat::Srt),
+        "vtt" => Ok(SubtitleFormat::Vtt),
+        "lrc" => Ok(SubtitleFormat::Lrc),
+        other => Err(ApiError::bad_request(format!(
+            "unsupported subtitle_format: {other}"
+        ))),
+    }
+}
+
+fn parse_subtitle_text(value: Option<&str>) -> Result<SubtitleText, ApiError> {
+    match value.unwrap_or("both").to_ascii_lowercase().as_str() {
+        "source" => Ok(SubtitleText::Source),
+        "translation" => Ok(SubtitleText::Translation),
+        "both" => Ok(SubtitleText::Both),
+        other => Err(ApiError::bad_request(format!(
+            "unsupported subtitle_text: {other}"
+        ))),
+    }
 }
 
 fn audio_duration_ms(path: &FsPath) -> Option<u64> {
@@ -638,6 +698,11 @@ fn default_ai_model() -> String {
     "gpt-5.2".to_string()
 }
 
+fn default_subtitle_duration_ms() -> u64 {
+    5_000
+}
+
+#[derive(Debug)]
 struct ApiError {
     status: StatusCode,
     message: String,
@@ -776,5 +841,26 @@ mod tests {
         })
         .expect_err("empty mux inputs should fail before ffmpeg");
         assert_eq!(err.status, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn parses_subtitle_options() {
+        assert!(matches!(
+            parse_subtitle_format(None).unwrap(),
+            SubtitleFormat::Srt
+        ));
+        assert!(matches!(
+            parse_subtitle_format(Some("vtt")).unwrap(),
+            SubtitleFormat::Vtt
+        ));
+        assert!(parse_subtitle_format(Some("ass")).is_err());
+        assert!(matches!(
+            parse_subtitle_text(None).unwrap(),
+            SubtitleText::Both
+        ));
+        assert!(matches!(
+            parse_subtitle_text(Some("source")).unwrap(),
+            SubtitleText::Source
+        ));
     }
 }
