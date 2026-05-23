@@ -324,6 +324,7 @@ fn run() -> Result<()> {
             RecordCommands::System {
                 audio_out,
                 visual_out,
+                mux_out,
                 seconds,
                 sample_rate,
                 channels,
@@ -336,6 +337,7 @@ fn run() -> Result<()> {
                 &cli.visual_backend,
                 audio_out,
                 visual_out,
+                mux_out,
                 seconds,
                 sample_rate.or(cfg.values.sample_rate),
                 channels.or(cfg.values.channels),
@@ -347,6 +349,7 @@ fn run() -> Result<()> {
             RecordCommands::App {
                 audio_out,
                 visual_out,
+                mux_out,
                 seconds,
                 sample_rate,
                 channels,
@@ -358,6 +361,7 @@ fn run() -> Result<()> {
                 &cli.visual_backend,
                 audio_out,
                 visual_out,
+                mux_out,
                 seconds,
                 sample_rate.or(cfg.values.sample_rate),
                 channels.or(cfg.values.channels),

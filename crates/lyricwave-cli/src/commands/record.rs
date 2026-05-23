@@ -10,6 +10,7 @@ use lyricwave_core::audio::{
     ProcessSelector, build_audio_backend,
 };
 use lyricwave_core::composition::{CompositionCoordinator, CompositionRequest};
+use lyricwave_core::mux::{MuxContainer, MuxRequest, Muxer, NativeMuxer};
 use lyricwave_core::visual::{
     ActiveVisualProcessInfo, VisualCaptureRequest, VisualProcessSelector, VisualScope,
     VisualTarget, build_visual_backend,
@@ -21,6 +22,7 @@ pub fn run(
     visual_backend_id: &str,
     audio_out: Option<PathBuf>,
     visual_out: Option<PathBuf>,
+    mux_out: Option<PathBuf>,
     seconds: Option<u32>,
     sample_rate: Option<u32>,
     channels: Option<u16>,
@@ -34,6 +36,14 @@ pub fn run(
             "record run requires at least one output: --audio-out and/or --visual-out"
         ));
     }
+    if mux_out.is_some() && (audio_out.is_none() || visual_out.is_none()) {
+        return Err(anyhow::anyhow!(
+            "--mux-out requires both --audio-out and --visual-out"
+        ));
+    }
+
+    let mux_audio_path = audio_out.clone();
+    let mux_visual_path = visual_out.clone();
 
     let stop_flag = if seconds.is_none() {
         let flag = Arc::new(AtomicBool::new(false));
@@ -136,6 +146,9 @@ pub fn run(
             sync.start_diff_ms, sync.end_diff_ms
         );
     }
+    if let Some(output_path) = mux_out {
+        mux_recording(mux_audio_path, mux_visual_path, output_path)?;
+    }
 
     Ok(())
 }
@@ -146,6 +159,7 @@ pub fn run_app(
     visual_backend_id: &str,
     audio_out: Option<PathBuf>,
     visual_out: Option<PathBuf>,
+    mux_out: Option<PathBuf>,
     seconds: Option<u32>,
     sample_rate: Option<u32>,
     channels: Option<u16>,
@@ -158,6 +172,14 @@ pub fn run_app(
             "record app requires at least one output: --audio-out and/or --visual-out"
         ));
     }
+    if mux_out.is_some() && (audio_out.is_none() || visual_out.is_none()) {
+        return Err(anyhow::anyhow!(
+            "--mux-out requires both --audio-out and --visual-out"
+        ));
+    }
+
+    let mux_audio_path = audio_out.clone();
+    let mux_visual_path = visual_out.clone();
 
     let mut audio_selectors = Vec::new();
     audio_selectors.extend(pids.iter().copied().map(ProcessSelector::Pid));
@@ -274,6 +296,9 @@ pub fn run_app(
             sync.start_diff_ms, sync.end_diff_ms
         );
     }
+    if let Some(output_path) = mux_out {
+        mux_recording(mux_audio_path, mux_visual_path, output_path)?;
+    }
 
     Ok(())
 }
@@ -342,6 +367,7 @@ pub fn run_apps_split(
             visual_backend_id,
             audio_out.clone(),
             visual_out.clone(),
+            None,
             Some(seconds),
             sample_rate,
             channels,
@@ -427,4 +453,27 @@ fn sanitize_name(name: &str) -> String {
     } else {
         trimmed.to_string()
     }
+}
+
+fn mux_recording(
+    audio_path: Option<PathBuf>,
+    visual_path: Option<PathBuf>,
+    output_path: PathBuf,
+) -> Result<()> {
+    let muxer = NativeMuxer;
+    let report = muxer
+        .mux(&MuxRequest {
+            audio_path,
+            visual_path,
+            container: MuxContainer::from_output_path(&output_path),
+            output_path,
+        })
+        .map_err(|err| anyhow::anyhow!("mux failed: {err}"))?;
+
+    let container = match report.container {
+        MuxContainer::Mp4 => "mp4",
+        MuxContainer::Mkv => "mkv",
+    };
+    eprintln!("mux done: {} ({container})", report.output_path.display());
+    Ok(())
 }

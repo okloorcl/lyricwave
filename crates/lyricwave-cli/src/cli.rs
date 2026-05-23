@@ -387,6 +387,9 @@ pub enum RecordCommands {
         /// Optional visual output file path.
         #[arg(long = "visual-out")]
         visual_out: Option<PathBuf>,
+        /// Optional muxed A/V output path. Requires both --audio-out and --visual-out.
+        #[arg(long = "mux-out")]
+        mux_out: Option<PathBuf>,
         /// Duration in seconds. Omit for manual stop.
         #[arg(long)]
         seconds: Option<u32>,
@@ -415,6 +418,9 @@ pub enum RecordCommands {
         audio_out: Option<PathBuf>,
         #[arg(long = "visual-out")]
         visual_out: Option<PathBuf>,
+        /// Optional muxed A/V output path. Requires both --audio-out and --visual-out.
+        #[arg(long = "mux-out")]
+        mux_out: Option<PathBuf>,
         #[arg(long)]
         seconds: Option<u32>,
         #[arg(long)]
