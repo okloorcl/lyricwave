@@ -763,6 +763,9 @@ pub enum ScheduleCommands {
         /// Wait this many seconds before the first run.
         #[arg(long, default_value_t = 0)]
         delay_seconds: u64,
+        /// Local wall-clock time for the first run, formatted HH:MM or HH:MM:SS.
+        #[arg(long)]
+        at: Option<String>,
         /// Wait this many seconds between repeated runs.
         #[arg(long)]
         every_seconds: Option<u64>,

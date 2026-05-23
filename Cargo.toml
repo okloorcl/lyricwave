@@ -16,6 +16,7 @@ repository = "https://github.com/tianrking/lyricwave"
 anyhow = "1.0"
 axum = { version = "0.8", features = ["ws"] }
 axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4.5", features = ["derive"] }
 cpal = "0.15"
 ctrlc = "3.4"

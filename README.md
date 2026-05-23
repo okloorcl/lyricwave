@@ -121,7 +121,7 @@ cargo build --workspace --release
 - optional ffmpeg mux output (`--mux-out`)
 
 ### Utilities
-- scheduled nested Lyricwave command runner (`schedule command`)
+- scheduled nested Lyricwave command runner with delay, repeat, or wall-clock start time (`schedule command`)
 - external command plugin discovery and execution (`plugin list`, `plugin run`)
 - FFmpeg media conversion and subtitle soft/hard muxing (`media convert`, `media subtitles`)
 
@@ -362,6 +362,7 @@ ACOUSTID_API_KEY=... lyricwave music tag --audio captured.wav --out tagged.wav -
 
 ```bash
 lyricwave schedule command --delay-seconds 60 -- pipeline run-once --seconds 10 --asr-provider openai
+lyricwave schedule command --at 23:30 -- pipeline run-once --seconds 30 --subtitle-out tonight.srt
 
 lyricwave plugin list --plugin-dir ./plugins
 lyricwave plugin run --plugin-dir ./plugins my-plugin command-id -- extra args

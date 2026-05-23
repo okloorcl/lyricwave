@@ -671,10 +671,11 @@ fn run() -> Result<()> {
         Commands::Schedule { command } => match command {
             ScheduleCommands::Command {
                 delay_seconds,
+                at,
                 every_seconds,
                 count,
                 command,
-            } => commands::schedule::command(delay_seconds, every_seconds, count, command)?,
+            } => commands::schedule::command(delay_seconds, at, every_seconds, count, command)?,
         },
     }
 
