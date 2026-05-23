@@ -21,6 +21,26 @@ pub struct FileAsrBuildContext {
     pub openai_model: String,
 }
 
+impl FileAsrBuildContext {
+    pub fn from_env(
+        python_bin: &str,
+        vibevoice_dir: Option<PathBuf>,
+        model_path: &str,
+        openai_model: &str,
+    ) -> Self {
+        Self {
+            python_bin: python_bin.to_string(),
+            vibevoice_dir,
+            model_path: model_path.to_string(),
+            openai_api_key: env::var("OPENAI_API_KEY").ok(),
+            openai_base_url: env::var("OPENAI_BASE_URL").ok(),
+            openai_model: env::var("OPENAI_TRANSCRIBE_MODEL")
+                .ok()
+                .unwrap_or_else(|| openai_model.to_string()),
+        }
+    }
+}
+
 pub struct TranslatorBuildContext {
     pub deepl_api_key: Option<String>,
     pub deepl_base_url: Option<String>,

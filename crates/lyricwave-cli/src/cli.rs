@@ -298,19 +298,62 @@ pub enum PipelineCommands {
 
 #[derive(Subcommand, Debug)]
 pub enum DaemonCommands {
-    /// Run a mock daemon stream for overlay integration.
+    /// Run daemon events from text, files, or audio ASR.
     Run {
+        /// Text event source. Repeat for multiple events.
+        #[arg(long)]
+        text: Vec<String>,
+        /// Read one text event per non-empty line from a UTF-8 file.
+        #[arg(long)]
+        text_file: Option<PathBuf>,
+        /// Audio files to transcribe and emit as events.
+        #[arg(long)]
+        audio: Vec<PathBuf>,
+        #[arg(long, default_value = "vibevoice")]
+        asr_provider: String,
+        #[arg(long)]
+        vibevoice_dir: Option<PathBuf>,
+        #[arg(long, default_value = "microsoft/VibeVoice-ASR")]
+        model_path: String,
+        #[arg(long, default_value = "python")]
+        python_bin: String,
+        #[arg(long, default_value = "whisper-1")]
+        openai_model: String,
         #[arg(long, default_value = "auto")]
         source_lang: String,
         #[arg(long, default_value = "zh")]
         target_lang: String,
+        #[arg(long, default_value = "passthrough")]
+        translator_provider: String,
+        #[arg(long, default_value_t = false)]
+        no_translate: bool,
         #[arg(long, default_value_t = 800)]
         interval_ms: u64,
-        #[arg(long, default_value_t = 8)]
-        count: u32,
+        /// Maximum number of events to emit after sources are collected.
+        #[arg(long)]
+        count: Option<u32>,
     },
     /// Serve daemon events over TCP JSON lines for overlay clients.
     Serve {
+        /// Text event source. Repeat for multiple events.
+        #[arg(long)]
+        text: Vec<String>,
+        /// Read one text event per non-empty line from a UTF-8 file.
+        #[arg(long)]
+        text_file: Option<PathBuf>,
+        /// Audio files to transcribe and emit as events.
+        #[arg(long)]
+        audio: Vec<PathBuf>,
+        #[arg(long, default_value = "vibevoice")]
+        asr_provider: String,
+        #[arg(long)]
+        vibevoice_dir: Option<PathBuf>,
+        #[arg(long, default_value = "microsoft/VibeVoice-ASR")]
+        model_path: String,
+        #[arg(long, default_value = "python")]
+        python_bin: String,
+        #[arg(long, default_value = "whisper-1")]
+        openai_model: String,
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
         #[arg(long, default_value_t = 7878)]
@@ -319,6 +362,10 @@ pub enum DaemonCommands {
         source_lang: String,
         #[arg(long, default_value = "zh")]
         target_lang: String,
+        #[arg(long, default_value = "passthrough")]
+        translator_provider: String,
+        #[arg(long, default_value_t = false)]
+        no_translate: bool,
         #[arg(long, default_value_t = 1000)]
         interval_ms: u64,
     },

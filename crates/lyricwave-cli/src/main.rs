@@ -235,25 +235,76 @@ fn run() -> Result<()> {
         },
         Commands::Daemon { command } => match command {
             DaemonCommands::Run {
+                text,
+                text_file,
+                audio,
+                asr_provider,
+                vibevoice_dir,
+                model_path,
+                python_bin,
+                openai_model,
                 source_lang,
                 target_lang,
+                translator_provider,
+                no_translate,
                 interval_ms,
                 count,
-            } => commands::daemon::run(&source_lang, &target_lang, interval_ms, count)?,
+            } => commands::daemon::run(
+                text,
+                text_file.as_ref(),
+                audio,
+                cfg.values.asr_provider.as_deref().unwrap_or(&asr_provider),
+                vibevoice_dir.as_ref().or(cfg.values.vibevoice_dir.as_ref()),
+                cfg.values.model_path.as_deref().unwrap_or(&model_path),
+                cfg.values.python_bin.as_deref().unwrap_or(&python_bin),
+                &openai_model,
+                cfg.values.source_lang.as_deref().unwrap_or(&source_lang),
+                cfg.values.target_lang.as_deref().unwrap_or(&target_lang),
+                cfg.values
+                    .translator_provider
+                    .as_deref()
+                    .unwrap_or(&translator_provider),
+                no_translate,
+                interval_ms,
+                count,
+            )?,
             DaemonCommands::Serve {
+                text,
+                text_file,
+                audio,
+                asr_provider,
+                vibevoice_dir,
+                model_path,
+                python_bin,
+                openai_model,
                 host,
                 port,
                 source_lang,
                 target_lang,
+                translator_provider,
+                no_translate,
                 interval_ms,
             } => {
                 let rt =
                     tokio::runtime::Runtime::new().context("failed to create tokio runtime")?;
                 rt.block_on(commands::daemon::serve(
+                    text,
+                    text_file.as_ref(),
+                    audio,
+                    cfg.values.asr_provider.as_deref().unwrap_or(&asr_provider),
+                    vibevoice_dir.as_ref().or(cfg.values.vibevoice_dir.as_ref()),
+                    cfg.values.model_path.as_deref().unwrap_or(&model_path),
+                    cfg.values.python_bin.as_deref().unwrap_or(&python_bin),
+                    &openai_model,
                     &host,
                     port,
-                    &source_lang,
-                    &target_lang,
+                    cfg.values.source_lang.as_deref().unwrap_or(&source_lang),
+                    cfg.values.target_lang.as_deref().unwrap_or(&target_lang),
+                    cfg.values
+                        .translator_provider
+                        .as_deref()
+                        .unwrap_or(&translator_provider),
+                    no_translate,
                     interval_ms,
                 ))?;
             }
