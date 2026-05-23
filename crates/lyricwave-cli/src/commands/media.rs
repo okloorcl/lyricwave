@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result};
+use lyricwave_core::mux::{MuxContainer, MuxRequest, Muxer, NativeMuxer};
 
 use crate::cli::SubtitleMuxModeArg;
 
@@ -24,6 +25,19 @@ pub fn convert(
         .arg(&out);
     run_ffmpeg(command, "convert media")?;
     println!("media_file: {}", out.display());
+    Ok(())
+}
+
+pub fn mux(audio: Option<PathBuf>, visual: Option<PathBuf>, out: PathBuf) -> Result<()> {
+    let report = NativeMuxer
+        .mux(&MuxRequest {
+            audio_path: audio,
+            visual_path: visual,
+            container: MuxContainer::from_output_path(&out),
+            output_path: out,
+        })
+        .map_err(anyhow::Error::msg)?;
+    println!("media_file: {}", report.output_path.display());
     Ok(())
 }
 

@@ -368,6 +368,7 @@ lyricwave plugin run --plugin-dir ./plugins my-plugin command-id -- extra args
 lyricwave plugin run --plugin-dir ./plugins my-plugin command-id --timeout-seconds 30 -- extra args
 
 lyricwave media convert --input input.wav --out output.opus --audio-codec libopus
+lyricwave media mux --visual video.mp4 --audio audio.wav --out merged.mp4
 lyricwave media subtitles --input video.mp4 --subtitles timed.srt --out subtitled.mkv --mode soft
 lyricwave media subtitles --input video.mp4 --subtitles timed.srt --out burned.mp4 --mode burn
 ```

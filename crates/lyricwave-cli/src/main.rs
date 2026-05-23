@@ -384,6 +384,7 @@ fn run() -> Result<()> {
                 audio_codec,
                 ffmpeg_bin,
             } => commands::media::convert(ffmpeg_bin, input, out, video_codec, audio_codec)?,
+            MediaCommands::Mux { audio, visual, out } => commands::media::mux(audio, visual, out)?,
             MediaCommands::Subtitles {
                 input,
                 subtitles,

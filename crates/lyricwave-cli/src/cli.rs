@@ -606,6 +606,15 @@ pub enum MediaCommands {
         #[arg(long, default_value = "ffmpeg")]
         ffmpeg_bin: String,
     },
+    /// Mux existing audio and/or visual files into one output container.
+    Mux {
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        #[arg(long)]
+        visual: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Add subtitles to a video as a soft track or burned-in overlay.
     Subtitles {
         #[arg(long)]
