@@ -544,3 +544,81 @@ impl IntoResponse for ApiError {
             .into_response()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::header::AUTHORIZATION;
+
+    fn state_with_token(token: Option<&str>) -> AppState {
+        AppState {
+            default_openai_model: "whisper-1".to_string(),
+            auth_token: token.map(ToOwned::to_owned),
+        }
+    }
+
+    #[test]
+    fn auth_allows_requests_when_token_is_not_configured() {
+        let headers = HeaderMap::new();
+        assert!(require_auth_header(&state_with_token(None), &headers).is_ok());
+    }
+
+    #[test]
+    fn auth_accepts_bearer_token_header() {
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, "Bearer secret".parse().unwrap());
+        assert!(require_auth_header(&state_with_token(Some("secret")), &headers).is_ok());
+    }
+
+    #[test]
+    fn auth_accepts_query_token_for_websocket_clients() {
+        let headers = HeaderMap::new();
+        assert!(
+            require_auth_header_or_query(
+                &state_with_token(Some("secret")),
+                &headers,
+                Some("secret")
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn auth_rejects_missing_token_when_configured() {
+        let headers = HeaderMap::new();
+        let err = require_auth_header(&state_with_token(Some("secret")), &headers)
+            .expect_err("missing token should fail");
+        assert_eq!(err.status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn websocket_text_events_keep_timeline_order() {
+        let events = build_ws_transcript_events(
+            EventWsQuery {
+                text: Some("first\nsecond".to_string()),
+                audio: Vec::new(),
+                asr_provider: "vibevoice".to_string(),
+                vibevoice_dir: None,
+                model_path: default_model_path(),
+                python_bin: default_python_bin(),
+                openai_model: None,
+                source_lang: "auto".to_string(),
+                target_lang: "zh".to_string(),
+                translator_provider: default_translator_provider(),
+                no_translate: true,
+                interval_ms: 750,
+                token: None,
+            },
+            state_with_token(None),
+        )
+        .expect("text event building should succeed");
+
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].source_text, "first");
+        assert_eq!(events[0].start_ms, 0);
+        assert_eq!(events[0].end_ms, 750);
+        assert_eq!(events[1].source_text, "second");
+        assert_eq!(events[1].start_ms, 750);
+        assert_eq!(events[1].end_ms, 1_500);
+    }
+}
