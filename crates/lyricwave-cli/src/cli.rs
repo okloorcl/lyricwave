@@ -37,6 +37,11 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// AI text post-processing for transcripts and lyrics
+    Ai {
+        #[command(subcommand)]
+        command: AiCommands,
+    },
     /// Process existing audio files for ASR readiness
     Audio {
         #[command(subcommand)]
@@ -112,6 +117,44 @@ pub enum Commands {
         #[command(subcommand)]
         command: ScheduleCommands,
     },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AiCommands {
+    /// Process text with the OpenAI Responses API.
+    Text {
+        /// Inline input text. Use --input-file for longer transcripts.
+        #[arg(long)]
+        text: Option<String>,
+        /// Read input text from a UTF-8 file.
+        #[arg(long)]
+        input_file: Option<PathBuf>,
+        /// Optional output file. Prints to stdout when omitted.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, value_enum, default_value_t = AiTextTaskArg::Summarize)]
+        task: AiTextTaskArg,
+        /// Target language for translation/polishing tasks.
+        #[arg(long, default_value = "zh")]
+        target_lang: String,
+        /// Custom instruction used with --task custom.
+        #[arg(long)]
+        prompt: Option<String>,
+        /// OpenAI model for Responses API text processing.
+        #[arg(long, default_value = "gpt-5.2")]
+        model: String,
+        #[arg(long)]
+        max_output_tokens: Option<u32>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum AiTextTaskArg {
+    Summarize,
+    PolishLyrics,
+    TranslatePolish,
+    Analyze,
+    Custom,
 }
 
 #[derive(Subcommand, Debug)]

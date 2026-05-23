@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod audio;
 pub mod backends;
 pub mod capture;

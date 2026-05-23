@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod audio;
 pub mod audio_metadata;
 pub mod audio_processing;
