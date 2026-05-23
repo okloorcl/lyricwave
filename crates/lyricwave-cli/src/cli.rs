@@ -355,7 +355,7 @@ pub enum PipelineCommands {
         target_lang: String,
         #[arg(long, default_value = "mock")]
         asr_provider: String,
-        #[arg(long, default_value = "mock")]
+        #[arg(long, default_value = "passthrough")]
         translator_provider: String,
     },
     /// File ASR with provider selection (local or online in future).
@@ -377,7 +377,7 @@ pub enum PipelineCommands {
         source_lang: String,
         #[arg(long, default_value = "zh")]
         target_lang: String,
-        #[arg(long, default_value = "mock")]
+        #[arg(long, default_value = "passthrough")]
         translator_provider: String,
         #[arg(long, default_value_t = false)]
         no_translate: bool,
@@ -428,7 +428,7 @@ pub enum PipelineCommands {
         source_lang: String,
         #[arg(long, default_value = "zh")]
         target_lang: String,
-        #[arg(long, default_value = "mock")]
+        #[arg(long, default_value = "passthrough")]
         translator_provider: String,
         /// Optional input device hint for capture backend.
         #[arg(long)]

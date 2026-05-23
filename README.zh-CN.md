@@ -190,7 +190,7 @@ lyricwave pipeline run-once \
   --python-bin python \
   --preprocess-audio \
   --target-lang zh \
-  --translator-provider mock
+  --translator-provider passthrough
 ```
 
 ### 4）大一统：音画一起（Video Workflow）

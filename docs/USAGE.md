@@ -39,7 +39,7 @@ fps = 30
 source_lang = "auto"
 target_lang = "zh"
 asr_provider = "vibevoice"
-translator_provider = "mock"
+translator_provider = "passthrough"
 python_bin = "python"
 model_path = "microsoft/VibeVoice-ASR"
 
@@ -192,7 +192,7 @@ lyricwave pipeline run-once \
   --python-bin python \
   --preprocess-audio \
   --target-lang zh \
-  --translator-provider mock
+  --translator-provider passthrough
 ```
 
 ### 8.2 File ASR

@@ -248,7 +248,7 @@ lyricwave pipeline run-once \
   --python-bin python \
   --preprocess-audio \
   --target-lang zh \
-  --translator-provider mock
+  --translator-provider passthrough
 ```
 
 ### 4) Unified A/V Recording (Video Workflow)
