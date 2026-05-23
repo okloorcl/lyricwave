@@ -184,7 +184,7 @@ Common scenarios:
 
 Prerequisites:
 - install `ffmpeg` and grant screen-recording permission where your OS requires it
-- visual per-app routing depends on future OS-native backend support and may return `NotImplemented`
+- visual per-app commands currently use a display-capture fallback and tag the requested selectors; true native window/app cropping is still pending
 
 Examples:
 

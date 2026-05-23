@@ -741,7 +741,7 @@ pub enum VisualCommands {
         #[arg(long)]
         display: Option<String>,
     },
-    /// Capture selected app visual output (future per-OS app/window routing).
+    /// Capture selected app visual output, using display fallback until native app/window routing exists.
     App {
         #[arg(long)]
         out: PathBuf,

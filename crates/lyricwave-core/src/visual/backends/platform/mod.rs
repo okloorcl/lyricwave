@@ -99,15 +99,15 @@ fn capture_display_with_ffmpeg(
     input: FfmpegScreenInput,
     selected_display: DisplayInfo,
 ) -> Result<VisualCaptureReport, VisualError> {
-    if !matches!(request.scope, VisualScope::System) {
-        return Err(VisualError::NotImplemented {
-            feature: "ffmpeg per-app/window visual capture",
-        });
-    }
-
     let VisualTarget::File(output_path) = &request.target;
     let fps = request.fps.unwrap_or(30);
     let started_at_ms = now_ms();
+    let matched_processes = matched_processes_for_scope(&request.scope);
+    let backend_note = if matched_processes.is_empty() {
+        "ffmpeg screen capture".to_string()
+    } else {
+        "ffmpeg display fallback for selected app visual capture".to_string()
+    };
 
     let mut command = Command::new("ffmpeg");
     command.arg("-y");
@@ -214,6 +214,8 @@ fn capture_display_with_ffmpeg(
                         fps,
                         started_at_ms,
                         ended_at_ms,
+                        backend_note.clone(),
+                        matched_processes.clone(),
                     ))
                 } else {
                     Err(VisualError::Message(format!(
@@ -249,6 +251,8 @@ fn capture_display_with_ffmpeg(
         fps,
         started_at_ms,
         ended_at_ms,
+        backend_note,
+        matched_processes,
     ))
 }
 
@@ -258,6 +262,8 @@ fn report(
     fps: u32,
     started_at_ms: u64,
     ended_at_ms: u64,
+    backend_note: String,
+    matched_processes: Vec<String>,
 ) -> VisualCaptureReport {
     let elapsed_ms = ended_at_ms.saturating_sub(started_at_ms);
     VisualCaptureReport {
@@ -267,8 +273,15 @@ fn report(
         ended_at_ms,
         selected_display,
         output_path,
-        backend_note: "ffmpeg screen capture".to_string(),
-        matched_processes: Vec::new(),
+        backend_note,
+        matched_processes,
+    }
+}
+
+fn matched_processes_for_scope(scope: &VisualScope) -> Vec<String> {
+    match scope {
+        VisualScope::System => Vec::new(),
+        VisualScope::Processes(selectors) => selectors.iter().map(ToString::to_string).collect(),
     }
 }
 
@@ -277,6 +290,26 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::visual::VisualProcessSelector;
+
+    #[test]
+    fn system_scope_has_no_matched_processes() {
+        assert!(matched_processes_for_scope(&VisualScope::System).is_empty());
+    }
+
+    #[test]
+    fn process_scope_reports_selectors_for_display_fallback() {
+        let matched = matched_processes_for_scope(&VisualScope::Processes(vec![
+            VisualProcessSelector::Pid(42),
+            VisualProcessSelector::NameContains("Chrome".to_string()),
+        ]));
+        assert_eq!(matched, vec!["pid:42", "name:*Chrome*"]);
+    }
 }
 
 #[cfg(target_os = "macos")]

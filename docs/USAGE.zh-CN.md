@@ -261,7 +261,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 
 说明：
 - `visual system` 使用 ffmpeg 做系统录屏，可能需要系统屏幕录制权限。
-- `visual app` / `visual apps-split` 依赖各平台原生“按进程画面路由”能力，部分平台当前可能返回 NotImplemented。
+- `visual app` / `visual apps-split` 当前会输出显示器录制 fallback，并标记请求的选择器；真正原生窗口/应用裁切仍待补齐。
 
 ## 12. 统一录制会话（音频 / 画面 / 音画联合）
 

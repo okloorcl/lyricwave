@@ -261,7 +261,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 
 Notes:
 - `visual system` uses ffmpeg system screen capture and may require OS screen-recording permission.
-- `visual app` / `visual apps-split` rely on native per-process visual routing and may return NotImplemented depending on OS backend state.
+- `visual app` / `visual apps-split` currently use display-capture fallback output while tagging the requested selectors; true native per-window/app crop capture is still pending.
 
 ## 12. Unified Record Session (Audio / Visual / A+V)
 

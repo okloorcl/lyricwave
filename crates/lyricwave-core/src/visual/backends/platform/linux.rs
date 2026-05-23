@@ -3,7 +3,7 @@ use crate::visual::{
 };
 
 pub fn capability_note() -> &'static str {
-    "Linux system screen capture is available through ffmpeg x11grab; Wayland/PipeWire and per-app visual capture are still pending native integration."
+    "Linux system screen capture is available through ffmpeg x11grab; selected app visual commands fall back to display capture until native Wayland/PipeWire window/app capture is integrated."
 }
 
 pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {

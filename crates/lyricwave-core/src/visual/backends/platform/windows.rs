@@ -3,7 +3,7 @@ use crate::visual::{
 };
 
 pub fn capability_note() -> &'static str {
-    "Windows system screen capture is available through ffmpeg gdigrab; per-app visual capture is still pending native Windows Graphics Capture integration."
+    "Windows system screen capture is available through ffmpeg gdigrab; selected app visual commands fall back to display capture until native Windows Graphics Capture window/app capture is integrated."
 }
 
 pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {

@@ -3,7 +3,7 @@ use crate::visual::{
 };
 
 pub fn capability_note() -> &'static str {
-    "macOS system screen capture is available through ffmpeg avfoundation; per-app visual capture is still pending native ScreenCaptureKit integration."
+    "macOS system screen capture is available through ffmpeg avfoundation; selected app visual commands fall back to display capture until native ScreenCaptureKit window/app capture is integrated."
 }
 
 pub fn list_displays() -> Result<Vec<DisplayInfo>, VisualError> {
