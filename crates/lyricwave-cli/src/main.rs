@@ -9,7 +9,8 @@ use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
-    PipelineCommands, ProviderCommands, RecordCommands, ServerCommands, VisualCommands,
+    LyricsCommands, PipelineCommands, ProviderCommands, RecordCommands, ServerCommands,
+    VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -251,6 +252,28 @@ fn run() -> Result<()> {
                     subtitle_text.into(),
                 )?
             }
+        },
+        Commands::Lyrics { command } => match command {
+            LyricsCommands::Search {
+                query,
+                track_name,
+                artist_name,
+                album_name,
+                include_lyrics,
+                pretty,
+            } => commands::lyrics::search(
+                query,
+                track_name,
+                artist_name,
+                album_name,
+                include_lyrics,
+                pretty,
+            )?,
+            LyricsCommands::Get {
+                id,
+                out_lrc,
+                pretty,
+            } => commands::lyrics::get(id, out_lrc, pretty)?,
         },
         Commands::Daemon { command } => match command {
             DaemonCommands::Run {

@@ -95,6 +95,10 @@ cargo build --workspace --release
 - `server run`: local JSON API for agents and other tools
 - endpoints: `GET /health`, `GET /providers`, `POST /asr-file`
 
+### Lyrics Database
+- LRCLIB search and fetch commands
+- save synchronized lyrics as `.lrc`
+
 ### Visual
 - visual backend registry and platform routing (`visual` module)
 - display discovery command (`visual displays`)
@@ -267,6 +271,14 @@ curl http://127.0.0.1:8787/providers
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
+```
+
+## Lyrics Database
+
+```bash
+lyricwave lyrics search --query "still alive portal" --pretty
+lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
+lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 ```
 
 ## CI And Release

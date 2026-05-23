@@ -67,6 +67,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: PipelineCommands,
     },
+    /// Search and fetch lyrics from online sources
+    Lyrics {
+        #[command(subcommand)]
+        command: LyricsCommands,
+    },
     /// Emit daemon events as JSON lines for overlays
     Daemon {
         #[command(subcommand)]
@@ -331,6 +336,37 @@ pub enum PipelineCommands {
         /// Which text to write to subtitle/lyrics files.
         #[arg(long, value_enum, default_value_t = SubtitleTextArg::Both)]
         subtitle_text: SubtitleTextArg,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum LyricsCommands {
+    /// Search LRCLIB lyrics records.
+    Search {
+        /// Keyword query across track, artist, and album.
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        track_name: Option<String>,
+        #[arg(long)]
+        artist_name: Option<String>,
+        #[arg(long)]
+        album_name: Option<String>,
+        /// Include plain/synced lyrics in search output.
+        #[arg(long, default_value_t = false)]
+        include_lyrics: bool,
+        #[arg(long, default_value_t = false)]
+        pretty: bool,
+    },
+    /// Get a LRCLIB lyrics record by id.
+    Get {
+        #[arg(long)]
+        id: u64,
+        /// Optional path to save synced lyrics as .lrc.
+        #[arg(long)]
+        out_lrc: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        pretty: bool,
     },
 }
 

@@ -227,6 +227,14 @@ curl -X POST http://127.0.0.1:8787/asr-file \
   -d '{"audio":"/path/audio.wav","asr_provider":"openai","no_translate":true}'
 ```
 
+## 在线歌词库
+
+```bash
+lyricwave lyrics search --query "still alive portal" --pretty
+lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
+lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
+```
+
 ## CI 与发版
 
 - CI 工作流：`.github/workflows/ci.yml`
