@@ -316,6 +316,15 @@ pub enum PipelineCommands {
         /// Keep temp captured file when --audio-out is not provided.
         #[arg(long, default_value_t = false)]
         keep_temp_audio: bool,
+        /// Trim silence and normalize captured audio before ASR.
+        #[arg(long, default_value_t = false)]
+        preprocess_audio: bool,
+        /// Peak target for --preprocess-audio normalization.
+        #[arg(long, default_value_t = -1.0)]
+        preprocess_target_dbfs: f32,
+        /// Silence threshold for --preprocess-audio trimming.
+        #[arg(long, default_value_t = -45.0)]
+        preprocess_silence_threshold_dbfs: f32,
         /// ASR file provider id.
         #[arg(long, default_value = "vibevoice")]
         asr_provider: String,

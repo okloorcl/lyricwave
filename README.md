@@ -232,6 +232,7 @@ lyricwave pipeline run-once \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice \
   --python-bin python \
+  --preprocess-audio \
   --target-lang zh \
   --translator-provider mock
 ```

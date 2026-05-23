@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use lyricwave_core::audio::{AudioBackend, CaptureFormat};
+use lyricwave_core::audio_processing::{AudioProcessRequest, process_wav};
 use lyricwave_core::pipeline::{
     FileAsrBuildContext, LanguageTag, MockAsrProvider, MockTranslatorProvider, TranscriptEvent,
     TranslatorBuildContext, build_file_asr, build_text_asr, build_translator,
@@ -107,6 +108,9 @@ pub fn run_once(
     seconds: u32,
     audio_out: Option<&PathBuf>,
     keep_temp_audio: bool,
+    preprocess_audio: bool,
+    preprocess_target_dbfs: f32,
+    preprocess_silence_threshold_dbfs: f32,
     asr_provider: &str,
     vibevoice_dir: Option<&PathBuf>,
     model_path: &str,
@@ -147,10 +151,29 @@ pub fn run_once(
         prefer_loopback,
     )?;
 
-    let source_text = asr
-        .transcribe_file(&capture_path)
+    let generated_processed = preprocess_audio;
+    let asr_audio_path = if preprocess_audio {
+        let processed_path = temp_processed_path();
+        process_wav(&AudioProcessRequest {
+            input_path: capture_path.clone(),
+            output_path: processed_path.clone(),
+            normalize: true,
+            target_peak_dbfs: preprocess_target_dbfs,
+            trim_silence: true,
+            silence_threshold_dbfs: preprocess_silence_threshold_dbfs,
+            padding_ms: 120,
+        })
         .map_err(anyhow::Error::msg)
-        .with_context(|| format!("{} failed for {}", asr.name(), capture_path.display()))?;
+        .with_context(|| format!("failed to preprocess {}", capture_path.display()))?;
+        processed_path
+    } else {
+        capture_path.clone()
+    };
+
+    let source_text = asr
+        .transcribe_file(&asr_audio_path)
+        .map_err(anyhow::Error::msg)
+        .with_context(|| format!("{} failed for {}", asr.name(), asr_audio_path.display()))?;
     let translated = translator
         .translate(&source_text, target_lang)
         .map_err(anyhow::Error::msg)?;
@@ -172,6 +195,7 @@ pub fn run_once(
 
     let output = json!({
         "capture_file": capture_path.display().to_string(),
+        "asr_audio_file": asr_audio_path.display().to_string(),
         "subtitle_file": subtitle_file,
         "capture": {
             "samples": capture_report.captured_samples,
@@ -198,6 +222,9 @@ pub fn run_once(
     if generated_temp && !keep_temp_audio {
         let _ = std::fs::remove_file(&capture_path);
     }
+    if generated_processed {
+        let _ = std::fs::remove_file(&asr_audio_path);
+    }
 
     Ok(())
 }
@@ -208,6 +235,14 @@ fn temp_capture_path() -> PathBuf {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("lyricwave-capture-{ms}.wav"))
+}
+
+fn temp_processed_path() -> PathBuf {
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("lyricwave-processed-{ms}.wav"))
 }
 
 fn transcript_event(
