@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use lyricwave_core::lrc::{
@@ -153,6 +153,41 @@ pub fn edit(
             "mode": if scripted { "scripted" } else { "interactive" }
         }))?
     );
+    Ok(())
+}
+
+pub fn karaoke(
+    input: PathBuf,
+    audio: Option<PathBuf>,
+    player: String,
+    offset_ms: i64,
+    no_clear: bool,
+) -> Result<()> {
+    let text = std::fs::read_to_string(&input)
+        .with_context(|| format!("failed to read {}", input.display()))?;
+    let document = parse_lrc_document(&text);
+    if document.lines.is_empty() {
+        return Err(anyhow::anyhow!(
+            "LRC file has no timestamped lyric lines: {}",
+            input.display()
+        ));
+    }
+
+    let mut child = start_player(audio, player)?;
+    let start = Instant::now();
+    for (index, line) in document.lines.iter().enumerate() {
+        let target_ms = shifted_timestamp_ms(line.timestamp_ms, offset_ms);
+        let elapsed_ms = start.elapsed().as_millis() as u64;
+        if target_ms > elapsed_ms {
+            std::thread::sleep(Duration::from_millis(target_ms - elapsed_ms));
+        }
+        print_karaoke_line(index + 1, document.lines.len(), line, no_clear)?;
+    }
+
+    if let Some(child) = child.as_mut() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
     Ok(())
 }
 
@@ -318,6 +353,30 @@ fn read_lyric_lines(path: &PathBuf) -> Result<Vec<String>> {
         .collect())
 }
 
+fn print_karaoke_line(
+    index: usize,
+    total: usize,
+    line: &TimedLrcLine,
+    no_clear: bool,
+) -> Result<()> {
+    let mut stdout = io::stdout();
+    if !no_clear {
+        write!(stdout, "\x1b[2J\x1b[H")?;
+    }
+    writeln!(
+        stdout,
+        "[{index}/{total}] {}",
+        format_lrc_timestamp(line.timestamp_ms)
+    )?;
+    writeln!(stdout, "{}", line.text)?;
+    stdout.flush()?;
+    Ok(())
+}
+
+fn shifted_timestamp_ms(timestamp_ms: u64, offset_ms: i64) -> u64 {
+    (timestamp_ms as i64 + offset_ms).max(0) as u64
+}
+
 fn interactive_cue(
     lines: Vec<String>,
     audio: Option<PathBuf>,
@@ -380,4 +439,15 @@ where
         println!("{}", serde_json::to_string(value)?);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shifted_timestamp_clamps_to_zero() {
+        assert_eq!(shifted_timestamp_ms(250, -500), 0);
+        assert_eq!(shifted_timestamp_ms(250, 500), 750);
+    }
 }

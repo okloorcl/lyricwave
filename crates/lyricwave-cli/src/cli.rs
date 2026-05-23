@@ -533,6 +533,23 @@ pub enum LyricsCommands {
         #[arg(long)]
         insert: Vec<String>,
     },
+    /// Play timestamped LRC lines in the terminal.
+    Karaoke {
+        #[arg(long)]
+        input: PathBuf,
+        /// Optional audio file to launch while lyrics play.
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        /// Player command used with --audio.
+        #[arg(long, default_value = "ffplay")]
+        player: String,
+        /// Shift displayed lyric timing by milliseconds.
+        #[arg(long, default_value_t = 0)]
+        offset_ms: i64,
+        /// Append lines instead of clearing the terminal for each lyric.
+        #[arg(long, default_value_t = false)]
+        no_clear: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]

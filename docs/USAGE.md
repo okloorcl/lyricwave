@@ -351,6 +351,7 @@ lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --offset-ms -250
 lyricwave lyrics cue --lyrics-file plain-lyrics.txt --out timed.lrc --interval-ms 1800
 lyricwave lyrics edit --input timed.lrc --out fixed.lrc --set-time 2=00:12.50 --set-text '3=updated line'
+lyricwave lyrics karaoke --input fixed.lrc --audio captured.wav --offset-ms -250
 ```
 
 ## 15. Music Recognition

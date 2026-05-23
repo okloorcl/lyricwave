@@ -343,6 +343,13 @@ fn run() -> Result<()> {
             } => {
                 commands::lyrics::edit(input, out, set_time, shift_line, set_text, delete, insert)?
             }
+            LyricsCommands::Karaoke {
+                input,
+                audio,
+                player,
+                offset_ms,
+                no_clear,
+            } => commands::lyrics::karaoke(input, audio, player, offset_ms, no_clear)?,
         },
         Commands::Music { command } => match command {
             MusicCommands::Identify {
