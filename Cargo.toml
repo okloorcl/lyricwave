@@ -15,11 +15,13 @@ repository = "https://github.com/tianrking/lyricwave"
 [workspace.dependencies]
 anyhow = "1.0"
 axum = { version = "0.8", features = ["ws"] }
+axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
 clap = { version = "4.5", features = ["derive"] }
 cpal = "0.15"
 ctrlc = "3.4"
 hound = "3.5"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "0.8"

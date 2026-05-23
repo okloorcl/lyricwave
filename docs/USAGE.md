@@ -312,6 +312,10 @@ Key options:
 lyricwave server run --host 127.0.0.1 --port 8787
 LYRICWAVE_API_TOKEN=secret lyricwave server run --host 127.0.0.1 --port 8787
 lyricwave server run --host 127.0.0.1 --port 8787 --auth-token secret
+lyricwave server run --host 127.0.0.1 --port 8787 \
+  --auth-token secret \
+  --tls-cert /path/cert.pem \
+  --tls-key /path/key.pem
 
 curl http://127.0.0.1:8787/health
 curl http://127.0.0.1:8787/providers

@@ -96,7 +96,13 @@ struct ErrorBody {
     error: String,
 }
 
-pub async fn run(host: &str, port: u16, auth_token: Option<String>) -> Result<()> {
+pub async fn run(
+    host: &str,
+    port: u16,
+    auth_token: Option<String>,
+    tls_cert: Option<PathBuf>,
+    tls_key: Option<PathBuf>,
+) -> Result<()> {
     let state = AppState {
         default_openai_model: "whisper-1".to_string(),
         auth_token: auth_token
@@ -115,14 +121,38 @@ pub async fn run(host: &str, port: u16, auth_token: Option<String>) -> Result<()
     let addr: SocketAddr = format!("{host}:{port}")
         .parse()
         .with_context(|| format!("invalid server bind address {host}:{port}"))?;
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .with_context(|| format!("failed to bind server at {addr}"))?;
+    match (tls_cert, tls_key) {
+        (Some(cert), Some(key)) => {
+            let _ = rustls::crypto::ring::default_provider().install_default();
+            let config = axum_server::tls_rustls::RustlsConfig::from_pem_file(&cert, &key)
+                .await
+                .with_context(|| {
+                    format!(
+                        "failed to load TLS certificate/key {} {}",
+                        cert.display(),
+                        key.display()
+                    )
+                })?;
+            println!("lyricwave https api listening on https://{addr}");
+            axum_server::bind_rustls(addr, config)
+                .serve(app.into_make_service())
+                .await
+                .context("lyricwave https api failed")
+        }
+        (None, None) => {
+            let listener = tokio::net::TcpListener::bind(addr)
+                .await
+                .with_context(|| format!("failed to bind server at {addr}"))?;
 
-    println!("lyricwave http api listening on http://{addr}");
-    axum::serve(listener, app)
-        .await
-        .context("lyricwave http api failed")
+            println!("lyricwave http api listening on http://{addr}");
+            axum::serve(listener, app)
+                .await
+                .context("lyricwave http api failed")
+        }
+        _ => Err(anyhow::anyhow!(
+            "--tls-cert and --tls-key must be provided together"
+        )),
+    }
 }
 
 async fn health() -> Json<serde_json::Value> {

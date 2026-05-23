@@ -888,6 +888,12 @@ pub enum ServerCommands {
         /// Optional Bearer token for all API routes except /health. Defaults to LYRICWAVE_API_TOKEN.
         #[arg(long)]
         auth_token: Option<String>,
+        /// PEM certificate file for HTTPS.
+        #[arg(long)]
+        tls_cert: Option<PathBuf>,
+        /// PEM private key file for HTTPS.
+        #[arg(long)]
+        tls_key: Option<PathBuf>,
     },
 }
 

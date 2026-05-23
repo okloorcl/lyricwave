@@ -639,10 +639,14 @@ fn run() -> Result<()> {
                 host,
                 port,
                 auth_token,
+                tls_cert,
+                tls_key,
             } => {
                 let rt =
                     tokio::runtime::Runtime::new().context("failed to create tokio runtime")?;
-                rt.block_on(commands::server::run(&host, port, auth_token))?;
+                rt.block_on(commands::server::run(
+                    &host, port, auth_token, tls_cert, tls_key,
+                ))?;
             }
         },
         Commands::Schedule { command } => match command {
