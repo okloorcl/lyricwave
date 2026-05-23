@@ -55,6 +55,15 @@ fn run() -> Result<()> {
                 silence_threshold_dbfs,
                 padding_ms,
             )?,
+            AudioCommands::Tag {
+                input,
+                out,
+                title,
+                artist,
+                album,
+                comment,
+                lyrics_file,
+            } => commands::audio::tag(input, out, title, artist, album, comment, lyrics_file)?,
         },
         Commands::Backends { command } => match command {
             BackendCommands::List => commands::backends::list(),

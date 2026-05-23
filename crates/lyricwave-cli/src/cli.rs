@@ -120,6 +120,24 @@ pub enum AudioCommands {
         #[arg(long, default_value_t = 120)]
         padding_ms: u32,
     },
+    /// Write audio metadata using ffmpeg stream copy.
+    Tag {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        artist: Option<String>,
+        #[arg(long)]
+        album: Option<String>,
+        #[arg(long)]
+        comment: Option<String>,
+        /// Read lyrics text from this file and write it as lyrics metadata.
+        #[arg(long)]
+        lyrics_file: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

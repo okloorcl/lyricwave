@@ -108,6 +108,18 @@ lyricwave audio process \
   --padding-ms 120
 ```
 
+### 5.5 音频元数据
+
+```bash
+lyricwave audio tag \
+  --input system-clean.wav \
+  --out tagged.wav \
+  --title "Song Title" \
+  --artist "Artist" \
+  --album "Album" \
+  --lyrics-file synced.lrc
+```
+
 ## 6. 按应用录制（混合输出）
 
 将一个或多个应用录到同一个 WAV 文件。

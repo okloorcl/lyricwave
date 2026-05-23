@@ -152,6 +152,14 @@ lyricwave audio process \
   --out system-clean.wav \
   --trim-silence \
   --normalize
+
+# write metadata and embed lyrics text
+lyricwave audio tag \
+  --input system-clean.wav \
+  --out tagged.wav \
+  --title "Song Title" \
+  --artist "Artist" \
+  --lyrics-file still-alive.lrc
 ```
 
 ### 2) Record Visual (Screen/App Frames)

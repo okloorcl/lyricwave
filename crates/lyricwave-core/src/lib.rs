@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod audio_metadata;
 pub mod audio_processing;
 pub mod composition;
 pub mod lyrics;

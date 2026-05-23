@@ -106,6 +106,14 @@ lyricwave audio process \
   --out system-clean.wav \
   --trim-silence \
   --normalize
+
+# 写入音频元数据并嵌入歌词文本
+lyricwave audio tag \
+  --input system-clean.wav \
+  --out tagged.wav \
+  --title "Song Title" \
+  --artist "Artist" \
+  --lyrics-file still-alive.lrc
 ```
 
 ### 2）录制画面（Visual）

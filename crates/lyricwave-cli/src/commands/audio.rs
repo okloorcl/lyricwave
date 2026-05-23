@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use lyricwave_core::audio_metadata::{AudioMetadata, AudioTagRequest, write_metadata};
 use lyricwave_core::audio_processing::{AudioProcessRequest, process_wav};
 use serde_json::json;
 
@@ -35,6 +36,44 @@ pub fn process(
         "peak_after": report.peak_after,
         "trimmed_start_samples": report.trimmed_start_samples,
         "trimmed_end_samples": report.trimmed_end_samples
+    });
+    println!("{}", serde_json::to_string_pretty(&output)?);
+    Ok(())
+}
+
+pub fn tag(
+    input: PathBuf,
+    out: PathBuf,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    comment: Option<String>,
+    lyrics_file: Option<PathBuf>,
+) -> Result<()> {
+    let lyrics = match lyrics_file {
+        Some(path) => Some(
+            std::fs::read_to_string(&path)
+                .with_context(|| format!("failed to read lyrics file {}", path.display()))?,
+        ),
+        None => None,
+    };
+    let report = write_metadata(&AudioTagRequest {
+        input_path: input,
+        output_path: out,
+        metadata: AudioMetadata {
+            title,
+            artist,
+            album,
+            comment,
+            lyrics,
+        },
+    })
+    .map_err(anyhow::Error::msg)?;
+
+    let output = json!({
+        "input_file": report.input_path.display().to_string(),
+        "output_file": report.output_path.display().to_string(),
+        "written_keys": report.written_keys
     });
     println!("{}", serde_json::to_string_pretty(&output)?);
     Ok(())

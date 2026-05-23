@@ -108,6 +108,18 @@ lyricwave audio process \
   --padding-ms 120
 ```
 
+### 5.5 Audio metadata
+
+```bash
+lyricwave audio tag \
+  --input system-clean.wav \
+  --out tagged.wav \
+  --title "Song Title" \
+  --artist "Artist" \
+  --album "Album" \
+  --lyrics-file synced.lrc
+```
+
 ## 6. App Capture (Mixed Output)
 
 Capture one or more selected apps into one WAV output.
