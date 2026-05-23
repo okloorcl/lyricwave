@@ -1,5 +1,5 @@
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 
 use anyhow::{Context, Result};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -56,10 +56,25 @@ struct LyricsSearchQuery {
 struct EventWsQuery {
     /// Newline-separated transcript events to stream as daemon JSON.
     text: Option<String>,
+    /// Audio files to transcribe and stream as daemon JSON transcript events.
+    #[serde(default)]
+    audio: Vec<PathBuf>,
+    #[serde(default = "default_asr_provider")]
+    asr_provider: String,
+    vibevoice_dir: Option<PathBuf>,
+    #[serde(default = "default_model_path")]
+    model_path: String,
+    #[serde(default = "default_python_bin")]
+    python_bin: String,
+    openai_model: Option<String>,
     #[serde(default = "default_source_lang")]
     source_lang: String,
     #[serde(default = "default_target_lang")]
     target_lang: String,
+    #[serde(default = "default_translator_provider")]
+    translator_provider: String,
+    #[serde(default)]
+    no_translate: bool,
     #[serde(default = "default_event_interval_ms")]
     interval_ms: u64,
     /// Optional token for browser WebSocket clients that cannot set Authorization headers.
@@ -182,11 +197,11 @@ async fn events_ws(
 ) -> Result<Response, ApiError> {
     require_auth_header_or_query(&state, &headers, query.token.as_deref())?;
     Ok(ws
-        .on_upgrade(move |socket| stream_events(socket, query))
+        .on_upgrade(move |socket| stream_events(socket, query, state))
         .into_response())
 }
 
-async fn stream_events(mut socket: WebSocket, query: EventWsQuery) {
+async fn stream_events(mut socket: WebSocket, query: EventWsQuery, state: AppState) {
     let _ = send_ws_event(
         &mut socket,
         &DaemonEvent::Status {
@@ -196,33 +211,49 @@ async fn stream_events(mut socket: WebSocket, query: EventWsQuery) {
     )
     .await;
 
-    let lines: Vec<String> = query
-        .text
-        .unwrap_or_default()
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(ToOwned::to_owned)
-        .collect();
+    let interval_ms = query.interval_ms;
+    let events =
+        tokio::task::spawn_blocking(move || build_ws_transcript_events(query, state)).await;
+    let events = match events {
+        Ok(Ok(events)) => events,
+        Ok(Err(message)) => {
+            let _ = send_ws_event(
+                &mut socket,
+                &DaemonEvent::Error {
+                    message,
+                    emitted_at_ms: DaemonEvent::now_ms(),
+                },
+            )
+            .await;
+            Vec::new()
+        }
+        Err(err) => {
+            let _ = send_ws_event(
+                &mut socket,
+                &DaemonEvent::Error {
+                    message: format!("websocket ASR task failed: {err}"),
+                    emitted_at_ms: DaemonEvent::now_ms(),
+                },
+            )
+            .await;
+            Vec::new()
+        }
+    };
 
-    for (index, line) in lines.into_iter().enumerate() {
-        let start_ms = index as u64 * query.interval_ms;
-        let event = DaemonEvent::Transcript {
-            payload: TranscriptEvent {
-                source_text: line,
-                translated_text: None,
-                source_language: Some(LanguageTag(query.source_lang.clone())),
-                target_language: Some(LanguageTag(query.target_lang.clone())),
-                start_ms,
-                end_ms: start_ms + query.interval_ms.max(1),
-                is_final: true,
+    for event in events {
+        if send_ws_event(
+            &mut socket,
+            &DaemonEvent::Transcript {
+                payload: event,
+                emitted_at_ms: DaemonEvent::now_ms(),
             },
-            emitted_at_ms: DaemonEvent::now_ms(),
-        };
-        if send_ws_event(&mut socket, &event).await.is_err() {
+        )
+        .await
+        .is_err()
+        {
             return;
         }
-        sleep(Duration::from_millis(query.interval_ms)).await;
+        sleep(Duration::from_millis(interval_ms)).await;
     }
 
     let _ = send_ws_event(
@@ -239,6 +270,115 @@ async fn stream_events(mut socket: WebSocket, query: EventWsQuery) {
 async fn send_ws_event(socket: &mut WebSocket, event: &DaemonEvent) -> Result<(), axum::Error> {
     let line = serde_json::to_string(event).unwrap_or_else(|_| "{}".to_string());
     socket.send(Message::Text(line.into())).await
+}
+
+fn build_ws_transcript_events(
+    query: EventWsQuery,
+    state: AppState,
+) -> Result<Vec<TranscriptEvent>, String> {
+    let translator = if query.no_translate {
+        None
+    } else {
+        Some(
+            build_translator(
+                &query.translator_provider,
+                TranslatorBuildContext::from_env(),
+            )
+            .map_err(|err| format!("failed to build translator: {err}"))?,
+        )
+    };
+    let asr = if query.audio.is_empty() {
+        None
+    } else {
+        Some(
+            build_file_asr(
+                &query.asr_provider,
+                FileAsrBuildContext::from_env(
+                    &query.python_bin,
+                    query.vibevoice_dir.clone(),
+                    &query.model_path,
+                    query
+                        .openai_model
+                        .as_deref()
+                        .unwrap_or(&state.default_openai_model),
+                ),
+            )
+            .map_err(|err| format!("failed to build ASR provider: {err}"))?,
+        )
+    };
+
+    let mut events = Vec::new();
+    let mut cursor_ms = 0u64;
+    for line in query
+        .text
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        let duration_ms = query.interval_ms.max(1);
+        events.push(transcript_event(
+            line.to_string(),
+            translate_optional(translator.as_deref(), line, &query.target_lang)?,
+            &query.source_lang,
+            &query.target_lang,
+            cursor_ms,
+            duration_ms,
+        ));
+        cursor_ms += duration_ms;
+    }
+
+    for path in query.audio {
+        let asr = asr
+            .as_ref()
+            .ok_or_else(|| "audio source requires ASR provider".to_string())?;
+        let source_text = asr
+            .transcribe_file(&path)
+            .map_err(|err| format!("{} failed for {}: {err}", asr.name(), path.display()))?;
+        let duration_ms = audio_duration_ms(&path).unwrap_or(query.interval_ms.max(1));
+        let translated_text =
+            translate_optional(translator.as_deref(), &source_text, &query.target_lang)?;
+        events.push(transcript_event(
+            source_text,
+            translated_text,
+            &query.source_lang,
+            &query.target_lang,
+            cursor_ms,
+            duration_ms.max(1),
+        ));
+        cursor_ms += duration_ms.max(1);
+    }
+
+    Ok(events)
+}
+
+fn transcript_event(
+    source_text: String,
+    translated_text: Option<String>,
+    source_lang: &str,
+    target_lang: &str,
+    start_ms: u64,
+    duration_ms: u64,
+) -> TranscriptEvent {
+    TranscriptEvent {
+        source_text,
+        translated_text,
+        source_language: Some(LanguageTag(source_lang.to_string())),
+        target_language: Some(LanguageTag(target_lang.to_string())),
+        start_ms,
+        end_ms: start_ms + duration_ms,
+        is_final: true,
+    }
+}
+
+fn translate_optional(
+    translator: Option<&dyn lyricwave_core::pipeline::Translator>,
+    text: &str,
+    target_lang: &str,
+) -> Result<Option<String>, String> {
+    translator
+        .map(|translator| translator.translate(text, target_lang))
+        .transpose()
 }
 
 fn transcribe(request: AsrFileRequest, state: AppState) -> Result<serde_json::Value, ApiError> {
@@ -298,6 +438,19 @@ fn provider_json(provider: lyricwave_core::pipeline::ProviderDescriptor) -> serd
         "requires_setup": provider.requires_setup,
         "note": provider.note,
     })
+}
+
+fn audio_duration_ms(path: &FsPath) -> Option<u64> {
+    let reader = hound::WavReader::open(path).ok()?;
+    let spec = reader.spec();
+    if spec.sample_rate == 0 || spec.channels == 0 {
+        return None;
+    }
+
+    Some(
+        ((reader.duration() as f64 / spec.channels as f64 / spec.sample_rate as f64) * 1000.0)
+            .round() as u64,
+    )
 }
 
 fn require_auth_header(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {

@@ -239,6 +239,7 @@ curl http://127.0.0.1:8787/lyrics/195
 # WebSocket daemon 风格事件流：
 # ws://127.0.0.1:8787/events/ws?text=line1%0Aline2
 # ws://127.0.0.1:8787/events/ws?text=line1%0Aline2&token=secret
+# ws://127.0.0.1:8787/events/ws?audio=/path/audio.wav&asr_provider=openai&no_translate=true&token=secret
 
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \

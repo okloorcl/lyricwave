@@ -314,6 +314,9 @@ curl http://127.0.0.1:8787/providers
 curl -H 'Authorization: Bearer secret' http://127.0.0.1:8787/providers
 curl 'http://127.0.0.1:8787/lyrics/search?q=still%20alive%20portal'
 curl http://127.0.0.1:8787/lyrics/195
+# WebSocket examples:
+# ws://127.0.0.1:8787/events/ws?text=line1%0Aline2
+# ws://127.0.0.1:8787/events/ws?audio=/path/audio.wav&asr_provider=openai&no_translate=true&token=secret
 
 curl -X POST http://127.0.0.1:8787/asr-file \
   -H 'content-type: application/json' \
