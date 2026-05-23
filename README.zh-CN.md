@@ -242,6 +242,7 @@ curl -X POST http://127.0.0.1:8787/asr-file \
 lyricwave lyrics search --query "still alive portal" --pretty
 lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
+lyricwave lyrics shift --input still-alive.lrc --out still-alive-fixed.lrc --offset-ms -250
 ```
 
 ## 音乐识别

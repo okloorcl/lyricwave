@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use lyricwave_core::lrc::shift_lrc_file;
 use lyricwave_core::lyrics::LrcLibClient;
 
 pub fn search(
@@ -41,6 +42,21 @@ pub fn get(id: u64, out_lrc: Option<PathBuf>, pretty: bool) -> Result<()> {
     }
 
     print_json(&record, pretty)
+}
+
+pub fn shift(input: PathBuf, out: PathBuf, offset_ms: i64) -> Result<()> {
+    shift_lrc_file(&input, &out, offset_ms)
+        .map_err(anyhow::Error::msg)
+        .with_context(|| format!("failed to shift LRC {}", input.display()))?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "input_file": input.display().to_string(),
+            "output_file": out.display().to_string(),
+            "offset_ms": offset_ms
+        }))?
+    );
+    Ok(())
 }
 
 fn print_json<T>(value: &T, pretty: bool) -> Result<()>

@@ -2,6 +2,7 @@ pub mod audio;
 pub mod audio_metadata;
 pub mod audio_processing;
 pub mod composition;
+pub mod lrc;
 pub mod lyrics;
 pub mod music;
 pub mod mux;

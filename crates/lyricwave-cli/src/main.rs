@@ -289,6 +289,11 @@ fn run() -> Result<()> {
                 out_lrc,
                 pretty,
             } => commands::lyrics::get(id, out_lrc, pretty)?,
+            LyricsCommands::Shift {
+                input,
+                out,
+                offset_ms,
+            } => commands::lyrics::shift(input, out, offset_ms)?,
         },
         Commands::Music { command } => match command {
             MusicCommands::Identify {

@@ -400,6 +400,16 @@ pub enum LyricsCommands {
         #[arg(long, default_value_t = false)]
         pretty: bool,
     },
+    /// Shift all timestamps in an LRC file.
+    Shift {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Positive values delay lyrics; negative values make them earlier.
+        #[arg(long)]
+        offset_ms: i64,
+    },
 }
 
 #[derive(Subcommand, Debug)]
