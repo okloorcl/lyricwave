@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -155,8 +156,14 @@ pub fn apps_list(backend: &dyn VisualBackend) -> Result<()> {
         return Ok(());
     }
 
+    let mut stdout = io::stdout().lock();
     for app in apps {
-        println!("- {}", app);
+        if let Err(err) = writeln!(stdout, "- {}", app) {
+            if err.kind() == io::ErrorKind::BrokenPipe {
+                return Ok(());
+            }
+            return Err(err.into());
+        }
     }
     Ok(())
 }
