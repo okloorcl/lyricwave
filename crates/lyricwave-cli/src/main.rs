@@ -93,6 +93,13 @@ fn run() -> Result<()> {
             ProviderCommands::List => commands::providers::list(),
         },
         Commands::Plugin { command } => match command {
+            PluginCommands::Init {
+                dir,
+                id,
+                name,
+                command_id,
+                force,
+            } => commands::plugin::init(dir, id, name, command_id, force)?,
             PluginCommands::List { plugin_dir } => commands::plugin::list(plugin_dir)?,
             PluginCommands::Run {
                 plugin_dir,

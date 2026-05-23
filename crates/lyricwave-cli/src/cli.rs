@@ -211,6 +211,24 @@ pub enum ProviderCommands {
 
 #[derive(Subcommand, Debug)]
 pub enum PluginCommands {
+    /// Create a starter lyricwave-plugin.toml and shell command.
+    Init {
+        /// Plugin directory to create or populate.
+        #[arg(long)]
+        dir: PathBuf,
+        /// Plugin id written to lyricwave-plugin.toml.
+        #[arg(long)]
+        id: String,
+        /// Human-readable plugin name. Defaults to --id.
+        #[arg(long)]
+        name: Option<String>,
+        /// Starter command id.
+        #[arg(long, default_value = "hello")]
+        command_id: String,
+        /// Overwrite existing scaffold files.
+        #[arg(long, default_value_t = false)]
+        force: bool,
+    },
     /// List plugins from default directories and --plugin-dir values.
     List {
         /// Extra plugin directory or manifest path. Repeatable.

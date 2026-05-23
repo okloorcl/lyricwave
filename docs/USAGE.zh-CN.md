@@ -343,7 +343,16 @@ curl -X POST http://127.0.0.1:8787/ai-text \
   -d '{"text":"hello lyricwave","instructions":"Summarize this text.","model":"gpt-5.2"}'
 ```
 
-## 14. 在线歌词库
+## 14. 插件与定时任务
+
+```bash
+lyricwave schedule command --at 23:30 -- pipeline run-once --seconds 30 --subtitle-out tonight.srt
+lyricwave plugin init --dir ./plugins/my-plugin --id my-plugin
+lyricwave plugin list --plugin-dir ./plugins
+lyricwave plugin run --plugin-dir ./plugins my-plugin hello -- extra args
+```
+
+## 15. 在线歌词库
 
 ```bash
 lyricwave lyrics search --query "still alive portal" --pretty
@@ -356,7 +365,7 @@ lyricwave lyrics edit --input timed.lrc --out fixed.lrc --set-time 2=00:12.50 --
 lyricwave lyrics karaoke --input fixed.lrc --audio captured.wav --offset-ms -250
 ```
 
-## 15. 音乐识别
+## 16. 音乐识别
 
 ```bash
 ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty

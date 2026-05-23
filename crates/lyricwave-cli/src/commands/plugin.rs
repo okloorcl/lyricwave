@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::thread;
@@ -29,6 +30,42 @@ struct PluginCommand {
 struct DiscoveredPlugin {
     manifest_path: PathBuf,
     manifest: PluginManifest,
+}
+
+pub fn init(
+    dir: PathBuf,
+    id: String,
+    name: Option<String>,
+    command_id: String,
+    force: bool,
+) -> Result<()> {
+    validate_plugin_field("plugin id", &id)?;
+    validate_plugin_field("command id", &command_id)?;
+    let name = name.unwrap_or_else(|| id.clone());
+
+    std::fs::create_dir_all(&dir).with_context(|| format!("failed to create {}", dir.display()))?;
+    let manifest_path = dir.join("lyricwave-plugin.toml");
+    let script_path = dir.join("plugin.sh");
+    if !force {
+        ensure_new_file(&manifest_path)?;
+        ensure_new_file(&script_path)?;
+    }
+
+    std::fs::write(&manifest_path, starter_manifest(&id, &name, &command_id))
+        .with_context(|| format!("failed to write {}", manifest_path.display()))?;
+    write_starter_script(&script_path)?;
+
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "plugin_dir": dir.display().to_string(),
+            "manifest": manifest_path.display().to_string(),
+            "script": script_path.display().to_string(),
+            "id": id,
+            "command": command_id
+        }))?
+    );
+    Ok(())
 }
 
 pub fn list(extra_dirs: Vec<PathBuf>) -> Result<()> {
@@ -62,6 +99,92 @@ pub fn list(extra_dirs: Vec<PathBuf>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn ensure_new_file(path: &Path) -> Result<()> {
+    if path.exists() {
+        return Err(anyhow::anyhow!(
+            "{} already exists; pass --force to overwrite",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn starter_manifest(id: &str, name: &str, command_id: &str) -> String {
+    format!(
+        concat!(
+            "id = \"{}\"\n",
+            "name = \"{}\"\n",
+            "version = \"0.1.0\"\n\n",
+            "[[commands]]\n",
+            "id = \"{}\"\n",
+            "description = \"Starter plugin command\"\n",
+            "program = \"sh\"\n",
+            "args = [\"plugin.sh\"]\n",
+            "timeout_seconds = 30\n"
+        ),
+        toml_string(id),
+        toml_string(name),
+        toml_string(command_id)
+    )
+}
+
+fn write_starter_script(path: &Path) -> Result<()> {
+    let mut file = std::fs::File::create(path)
+        .with_context(|| format!("failed to create {}", path.display()))?;
+    file.write_all(
+        b"#!/bin/sh\nset -eu\necho \"hello from ${LYRICWAVE_PLUGIN_ID:-lyricwave-plugin}\"\n",
+    )
+    .with_context(|| format!("failed to write {}", path.display()))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = file.metadata()?.permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(path, permissions)
+            .with_context(|| format!("failed to chmod {}", path.display()))?;
+    }
+    Ok(())
+}
+
+fn validate_plugin_field(label: &str, value: &str) -> Result<()> {
+    let valid = !value.trim().is_empty()
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'));
+    if !valid {
+        return Err(anyhow::anyhow!(
+            "invalid {label}: use ASCII letters, numbers, '-', '_' or '.'"
+        ));
+    }
+    Ok(())
+}
+
+fn toml_string(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starter_manifest_is_parseable() {
+        let manifest = starter_manifest("demo.plugin", "Demo Plugin", "hello");
+        let parsed: PluginManifest = toml::from_str(&manifest).unwrap();
+        assert_eq!(parsed.id, "demo.plugin");
+        assert_eq!(parsed.commands[0].program, "sh");
+        assert_eq!(parsed.commands[0].args, vec!["plugin.sh"]);
+    }
+
+    #[test]
+    fn plugin_field_validation_rejects_shell_like_values() {
+        assert!(validate_plugin_field("plugin id", "ok-plugin_1").is_ok());
+        assert!(validate_plugin_field("plugin id", "bad;rm").is_err());
+        assert!(validate_plugin_field("plugin id", "").is_err());
+    }
 }
 
 pub fn run(
