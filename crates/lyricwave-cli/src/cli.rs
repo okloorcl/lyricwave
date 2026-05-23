@@ -826,6 +826,9 @@ pub enum DaemonCommands {
         /// Disable loopback-first auto selection.
         #[arg(long, default_value_t = false)]
         no_prefer_loopback: bool,
+        /// Optional JSON output path for live transcript events, refreshed after each chunk.
+        #[arg(long)]
+        event_out: Option<PathBuf>,
     },
 }
 

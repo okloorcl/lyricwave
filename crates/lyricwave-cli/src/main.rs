@@ -533,6 +533,7 @@ fn run() -> Result<()> {
                 channels,
                 input_device,
                 no_prefer_loopback,
+                event_out,
             } => commands::daemon::live(
                 &cli.audio_backend,
                 chunk_seconds,
@@ -553,6 +554,7 @@ fn run() -> Result<()> {
                 channels.or(cfg.values.channels),
                 input_device,
                 !no_prefer_loopback,
+                event_out.as_ref(),
             )?,
         },
         Commands::Visual { command } => match command {

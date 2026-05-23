@@ -202,6 +202,7 @@ pub fn live(
     channels: Option<u16>,
     input_device: Option<String>,
     prefer_loopback: bool,
+    event_out: Option<&PathBuf>,
 ) -> Result<()> {
     if chunk_seconds == 0 {
         return Err(anyhow::anyhow!("--chunk-seconds must be greater than 0"));
@@ -231,6 +232,7 @@ pub fn live(
     })?;
 
     let mut chunk_index = 0u32;
+    let mut events = Vec::<TranscriptEvent>::new();
     loop {
         if count.is_some_and(|limit| chunk_index >= limit) {
             break;
@@ -291,16 +293,21 @@ pub fn live(
             None => None,
         };
         let duration_ms = audio_duration_ms(&capture_path).unwrap_or(chunk_seconds as u64 * 1000);
+        let event = TranscriptEvent {
+            source_text: transcript,
+            translated_text,
+            source_language: Some(LanguageTag(source_lang.to_string())),
+            target_language: Some(LanguageTag(target_lang.to_string())),
+            start_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000,
+            end_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000 + duration_ms.max(1),
+            is_final: true,
+        };
+        events.push(event.clone());
+        if let Some(path) = event_out {
+            write_transcript_events(path, &events)?;
+        }
         emit_event(&DaemonEvent::Transcript {
-            payload: TranscriptEvent {
-                source_text: transcript,
-                translated_text,
-                source_language: Some(LanguageTag(source_lang.to_string())),
-                target_language: Some(LanguageTag(target_lang.to_string())),
-                start_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000,
-                end_ms: (chunk_index as u64 - 1) * chunk_seconds as u64 * 1000 + duration_ms.max(1),
-                is_final: true,
-            },
+            payload: event,
             emitted_at_ms: DaemonEvent::now_ms(),
         })?;
         let _ = std::fs::remove_file(&capture_path);

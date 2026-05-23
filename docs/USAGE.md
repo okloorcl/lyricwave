@@ -247,6 +247,7 @@ What is this:
 What each command does:
 - `daemon run`: prints transcript events from `--text`, `--text-file`, `--audio`, or stdin, and can save transcript events with `--event-out`.
 - `daemon serve`: starts a TCP server that streams text/audio ASR events to other programs.
+- `daemon live`: captures system audio in chunks and can refresh a transcript event file with `--event-out`.
 
 Typical use case:
 - you write another app that reads live transcript events and renders subtitles on screen.
@@ -255,6 +256,7 @@ Typical use case:
 lyricwave daemon run --text "hello world" --target-lang zh --no-translate
 lyricwave daemon run --text "hello" --text "world" --no-translate --event-out /tmp/daemon.events.json
 lyricwave daemon run --audio /path/audio.wav --asr-provider openai --target-lang zh
+lyricwave daemon live --chunk-seconds 8 --count 3 --asr-provider openai --no-translate --event-out /tmp/live.events.json
 lyricwave daemon serve --text-file lines.txt --host 127.0.0.1 --port 7878 --target-lang zh
 ```
 
