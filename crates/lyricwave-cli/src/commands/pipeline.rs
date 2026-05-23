@@ -1,3 +1,4 @@
+use std::env;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -46,6 +47,7 @@ pub fn asr_file(
     vibevoice_dir: Option<&PathBuf>,
     model_path: &str,
     python_bin: &str,
+    openai_model: &str,
     source_lang: &str,
     target_lang: &str,
     translator_provider: &str,
@@ -56,11 +58,7 @@ pub fn asr_file(
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
-        FileAsrBuildContext {
-            python_bin: python_bin.to_string(),
-            vibevoice_dir: vibevoice_dir.cloned(),
-            model_path: model_path.to_string(),
-        },
+        file_asr_context(python_bin, vibevoice_dir, model_path, openai_model),
     )
     .map_err(anyhow::Error::msg)?;
 
@@ -114,6 +112,7 @@ pub fn run_once(
     vibevoice_dir: Option<&PathBuf>,
     model_path: &str,
     python_bin: &str,
+    openai_model: &str,
     source_lang: &str,
     target_lang: &str,
     translator_provider: &str,
@@ -127,11 +126,7 @@ pub fn run_once(
 ) -> Result<()> {
     let asr = build_file_asr(
         asr_provider,
-        FileAsrBuildContext {
-            python_bin: python_bin.to_string(),
-            vibevoice_dir: vibevoice_dir.cloned(),
-            model_path: model_path.to_string(),
-        },
+        file_asr_context(python_bin, vibevoice_dir, model_path, openai_model),
     )
     .map_err(anyhow::Error::msg)?;
     let translator = build_translator(translator_provider, TranslatorBuildContext::from_env())
@@ -214,6 +209,24 @@ fn temp_capture_path() -> PathBuf {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("lyricwave-capture-{ms}.wav"))
+}
+
+fn file_asr_context(
+    python_bin: &str,
+    vibevoice_dir: Option<&PathBuf>,
+    model_path: &str,
+    openai_model: &str,
+) -> FileAsrBuildContext {
+    FileAsrBuildContext {
+        python_bin: python_bin.to_string(),
+        vibevoice_dir: vibevoice_dir.cloned(),
+        model_path: model_path.to_string(),
+        openai_api_key: env::var("OPENAI_API_KEY").ok(),
+        openai_base_url: env::var("OPENAI_BASE_URL").ok(),
+        openai_model: env::var("OPENAI_TRANSCRIBE_MODEL")
+            .ok()
+            .unwrap_or_else(|| openai_model.to_string()),
+    }
 }
 
 fn transcript_event(

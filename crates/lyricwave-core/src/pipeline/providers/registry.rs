@@ -7,6 +7,7 @@ use super::deepl_translator::DeepLTranslatorProvider;
 use super::libretranslate_translator::LibreTranslateProvider;
 use super::mock_asr::MockAsrProvider;
 use super::mock_translator::MockTranslatorProvider;
+use super::openai_file_asr::OpenAiFileAsrProvider;
 use super::passthrough_translator::PassthroughTranslatorProvider;
 use super::types::{ProviderDescriptor, ProviderMode};
 use super::vibevoice_file_asr::VibeVoiceFileAsrProvider;
@@ -15,6 +16,9 @@ pub struct FileAsrBuildContext {
     pub python_bin: String,
     pub vibevoice_dir: Option<PathBuf>,
     pub model_path: String,
+    pub openai_api_key: Option<String>,
+    pub openai_base_url: Option<String>,
+    pub openai_model: String,
 }
 
 pub struct TranslatorBuildContext {
@@ -59,7 +63,7 @@ pub fn asr_file_providers() -> Vec<ProviderDescriptor> {
             capability: "audio-file->text",
             mode: ProviderMode::OnlineApi,
             requires_setup: true,
-            note: "Planned provider (API key based).",
+            note: "OpenAI audio transcription API (requires OPENAI_API_KEY).",
         },
         ProviderDescriptor {
             id: "deepgram",
@@ -153,6 +157,19 @@ pub fn build_file_asr(
                 python_bin: ctx.python_bin,
                 repo_dir,
                 model_path: ctx.model_path,
+            }))
+        }
+        "openai" => {
+            let api_key = ctx
+                .openai_api_key
+                .ok_or_else(|| "missing OPENAI_API_KEY for openai provider".to_string())?;
+            let base_url = ctx
+                .openai_base_url
+                .unwrap_or_else(|| "https://api.openai.com".to_string());
+            Ok(Box::new(OpenAiFileAsrProvider {
+                api_key,
+                base_url,
+                model: ctx.openai_model,
             }))
         }
         _ => Err(format!("unknown file ASR provider: {provider_id}")),

@@ -223,6 +223,9 @@ pub enum PipelineCommands {
         model_path: String,
         #[arg(long, default_value = "python")]
         python_bin: String,
+        /// OpenAI transcription model used by --asr-provider openai.
+        #[arg(long, default_value = "whisper-1")]
+        openai_model: String,
         #[arg(long, default_value = "auto")]
         source_lang: String,
         #[arg(long, default_value = "zh")]
@@ -262,6 +265,9 @@ pub enum PipelineCommands {
         model_path: String,
         #[arg(long, default_value = "python")]
         python_bin: String,
+        /// OpenAI transcription model used by --asr-provider openai.
+        #[arg(long, default_value = "whisper-1")]
+        openai_model: String,
         #[arg(long, default_value = "auto")]
         source_lang: String,
         #[arg(long, default_value = "zh")]

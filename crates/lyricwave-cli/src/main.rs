@@ -160,6 +160,7 @@ fn run() -> Result<()> {
                 vibevoice_dir,
                 model_path,
                 python_bin,
+                openai_model,
                 source_lang,
                 target_lang,
                 translator_provider,
@@ -173,6 +174,7 @@ fn run() -> Result<()> {
                 vibevoice_dir.as_ref().or(cfg.values.vibevoice_dir.as_ref()),
                 cfg.values.model_path.as_deref().unwrap_or(&model_path),
                 cfg.values.python_bin.as_deref().unwrap_or(&python_bin),
+                &openai_model,
                 cfg.values.source_lang.as_deref().unwrap_or(&source_lang),
                 cfg.values.target_lang.as_deref().unwrap_or(&target_lang),
                 cfg.values
@@ -192,6 +194,7 @@ fn run() -> Result<()> {
                 vibevoice_dir,
                 model_path,
                 python_bin,
+                openai_model,
                 source_lang,
                 target_lang,
                 translator_provider,
@@ -213,6 +216,7 @@ fn run() -> Result<()> {
                     vibevoice_dir.as_ref().or(cfg.values.vibevoice_dir.as_ref()),
                     cfg.values.model_path.as_deref().unwrap_or(&model_path),
                     cfg.values.python_bin.as_deref().unwrap_or(&python_bin),
+                    &openai_model,
                     cfg.values.source_lang.as_deref().unwrap_or(&source_lang),
                     cfg.values.target_lang.as_deref().unwrap_or(&target_lang),
                     cfg.values
