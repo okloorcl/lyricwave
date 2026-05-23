@@ -205,6 +205,11 @@ lyricwave pipeline asr-file \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
 
+lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider mock \
+  --event-out /tmp/audio.events.json
+
 OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider openai \

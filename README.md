@@ -79,6 +79,7 @@ cargo build --workspace --release
 
 ### Pipeline
 - pluggable provider registry
+- mock file/text ASR for offline testing
 - offline VibeVoice file ASR integration (external repo)
 - OpenAI file ASR integration (`OPENAI_API_KEY`, default model `whisper-1`)
 - Deepgram file ASR integration (`DEEPGRAM_API_KEY`, default model `nova-3`)
@@ -230,6 +231,12 @@ lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider vibevoice \
   --vibevoice-dir /absolute/path/to/VibeVoice
+
+# Offline smoke test provider
+lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider mock \
+  --event-out /tmp/audio.events.json
 
 # OpenAI ASR + bilingual SRT export
 OPENAI_API_KEY=... lyricwave pipeline asr-file \

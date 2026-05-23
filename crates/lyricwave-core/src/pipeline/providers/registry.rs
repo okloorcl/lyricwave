@@ -7,6 +7,7 @@ use super::deepgram_file_asr::DeepgramFileAsrProvider;
 use super::deepl_translator::DeepLTranslatorProvider;
 use super::libretranslate_translator::LibreTranslateProvider;
 use super::mock_asr::MockAsrProvider;
+use super::mock_file_asr::MockFileAsrProvider;
 use super::mock_translator::MockTranslatorProvider;
 use super::openai_file_asr::OpenAiFileAsrProvider;
 use super::passthrough_translator::PassthroughTranslatorProvider;
@@ -88,6 +89,13 @@ pub fn asr_text_providers() -> Vec<ProviderDescriptor> {
 
 pub fn asr_file_providers() -> Vec<ProviderDescriptor> {
     vec![
+        ProviderDescriptor {
+            id: "mock",
+            capability: "audio-file->text",
+            mode: ProviderMode::LocalOffline,
+            requires_setup: false,
+            note: "Built-in file ASR testing provider. Reads .txt input or returns a deterministic filename transcript.",
+        },
         ProviderDescriptor {
             id: "vibevoice",
             capability: "audio-file->text",
@@ -193,6 +201,7 @@ pub fn build_file_asr(
     ctx: FileAsrBuildContext,
 ) -> Result<Box<dyn AsrFileEngine>, String> {
     match provider_id {
+        "mock" => Ok(Box::new(MockFileAsrProvider)),
         "vibevoice" => {
             let repo_dir = ctx.vibevoice_dir.ok_or_else(|| {
                 "--vibevoice-dir is required when --asr-provider vibevoice".to_string()
