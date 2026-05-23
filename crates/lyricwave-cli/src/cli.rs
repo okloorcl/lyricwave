@@ -491,6 +491,23 @@ pub enum LyricsCommands {
         #[arg(long)]
         offset_ms: i64,
     },
+    /// Cue plain lyric lines into a timestamped LRC file.
+    Cue {
+        /// Plain lyric text file, one line per lyric row.
+        #[arg(long)]
+        lyrics_file: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Optional audio file to launch while interactively cueing.
+        #[arg(long)]
+        audio: Option<PathBuf>,
+        /// Player command used with --audio.
+        #[arg(long, default_value = "ffplay")]
+        player: String,
+        /// Non-interactive mode: place each line this many ms apart.
+        #[arg(long)]
+        interval_ms: Option<u64>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

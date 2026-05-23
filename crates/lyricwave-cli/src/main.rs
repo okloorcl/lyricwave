@@ -324,6 +324,13 @@ fn run() -> Result<()> {
                 out,
                 offset_ms,
             } => commands::lyrics::shift(input, out, offset_ms)?,
+            LyricsCommands::Cue {
+                lyrics_file,
+                out,
+                audio,
+                player,
+                interval_ms,
+            } => commands::lyrics::cue(lyrics_file, out, audio, player, interval_ms)?,
         },
         Commands::Music { command } => match command {
             MusicCommands::Identify {
