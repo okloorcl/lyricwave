@@ -97,6 +97,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: ServerCommands,
     },
+    /// Schedule delayed or repeated Lyricwave commands
+    Schedule {
+        #[command(subcommand)]
+        command: ScheduleCommands,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -556,6 +561,25 @@ pub enum DaemonCommands {
         /// Disable loopback-first auto selection.
         #[arg(long, default_value_t = false)]
         no_prefer_loopback: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ScheduleCommands {
+    /// Run a Lyricwave command after a delay, optionally repeated.
+    Command {
+        /// Wait this many seconds before the first run.
+        #[arg(long, default_value_t = 0)]
+        delay_seconds: u64,
+        /// Wait this many seconds between repeated runs.
+        #[arg(long)]
+        every_seconds: Option<u64>,
+        /// Maximum number of runs; defaults to 1 unless --every-seconds is set.
+        #[arg(long)]
+        count: Option<u32>,
+        /// Arguments for the nested lyricwave command, written after `--`.
+        #[arg(required = true, trailing_var_arg = true)]
+        command: Vec<String>,
     },
 }
 

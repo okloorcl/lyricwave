@@ -10,7 +10,7 @@ use lyricwave_core::audio::build_audio_backend;
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
     LyricsCommands, MusicCommands, PipelineCommands, ProviderCommands, RecordCommands,
-    ServerCommands, VisualCommands,
+    ScheduleCommands, ServerCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -566,6 +566,14 @@ fn run() -> Result<()> {
                     tokio::runtime::Runtime::new().context("failed to create tokio runtime")?;
                 rt.block_on(commands::server::run(&host, port))?;
             }
+        },
+        Commands::Schedule { command } => match command {
+            ScheduleCommands::Command {
+                delay_seconds,
+                every_seconds,
+                count,
+                command,
+            } => commands::schedule::command(delay_seconds, every_seconds, count, command)?,
         },
     }
 

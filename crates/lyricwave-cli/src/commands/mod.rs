@@ -8,5 +8,6 @@ pub mod music;
 pub mod pipeline;
 pub mod providers;
 pub mod record;
+pub mod schedule;
 pub mod server;
 pub mod visual;
