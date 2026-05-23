@@ -76,6 +76,8 @@ lyricwave capture system --out system.flac --format flac --seconds 10
 lyricwave capture system --out system.pcm --format pcm-s16-le --seconds 10
 ```
 
+Non-WAV file outputs are captured through a temporary WAV and transcoded with ffmpeg.
+
 ### 5.2 Manual stop capture
 
 ```bash

@@ -76,6 +76,8 @@ lyricwave capture system --out system.flac --format flac --seconds 10
 lyricwave capture system --out system.pcm --format pcm-s16-le --seconds 10
 ```
 
+非 WAV 文件输出会先录制临时 WAV，再通过 ffmpeg 转码。
+
 ### 5.2 手动停止录制
 
 ```bash

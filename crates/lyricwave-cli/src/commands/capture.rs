@@ -45,11 +45,18 @@ pub fn system(
         None
     };
 
+    let requested_out = out.clone();
+    let capture_out = match (&requested_out, stdout, format) {
+        (Some(path), false, CaptureFormat::Wav) => Some(path.clone()),
+        (Some(path), false, _) => Some(temp_wav_path(path)),
+        _ => None,
+    };
     let target = if stdout {
         CaptureTarget::StdoutPcm
     } else {
-        let path =
-            out.ok_or_else(|| anyhow::anyhow!("--out is required when --stdout is not set"))?;
+        let path = capture_out
+            .clone()
+            .ok_or_else(|| anyhow::anyhow!("--out is required when --stdout is not set"))?;
         CaptureTarget::File(path)
     };
 
@@ -59,12 +66,20 @@ pub fn system(
         duration_secs: seconds,
         sample_rate,
         channels,
-        format,
+        format: backend_system_format(stdout),
         input_device_hint: input_device,
         prefer_loopback,
         stop_flag,
     };
-    Ok(backend.capture_blocking(&request)?)
+    let report = backend.capture_blocking(&request)?;
+    if !stdout
+        && !matches!(format, CaptureFormat::Wav)
+        && let (Some(capture_path), Some(output_path)) = (capture_out, requested_out)
+    {
+        transcode_wav_file(&capture_path, &output_path, format)?;
+        let _ = std::fs::remove_file(capture_path);
+    }
+    Ok(report)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -369,6 +384,14 @@ fn temp_wav_path(path: &Path) -> PathBuf {
     path.with_file_name(format!("{file_name}.{ms}.lyricwave-tmp.wav"))
 }
 
+fn backend_system_format(stdout: bool) -> CaptureFormat {
+    if stdout {
+        CaptureFormat::PcmS16Le
+    } else {
+        CaptureFormat::Wav
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,5 +401,14 @@ mod tests {
         assert_eq!(format_extension(CaptureFormat::Wav), "wav");
         assert_eq!(format_extension(CaptureFormat::Flac), "flac");
         assert_eq!(format_extension(CaptureFormat::PcmS16Le), "pcm");
+    }
+
+    #[test]
+    fn system_capture_uses_streamable_backend_format() {
+        assert!(matches!(backend_system_format(false), CaptureFormat::Wav));
+        assert!(matches!(
+            backend_system_format(true),
+            CaptureFormat::PcmS16Le
+        ));
     }
 }
