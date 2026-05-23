@@ -1,5 +1,7 @@
 use std::fs::File;
 use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -272,10 +274,18 @@ fn f32_to_i16(sample: f32) -> i16 {
 }
 
 type SharedWavWriter = Arc<Mutex<Option<hound::WavWriter<BufWriter<File>>>>>;
+type SharedPcmWriter = Arc<Mutex<BufWriter<File>>>;
 type SharedStreamError = Arc<Mutex<Option<String>>>;
 
 enum StreamingCaptureSink {
     Wav(SharedWavWriter),
+    TranscodedWav {
+        writer: SharedWavWriter,
+        temp_path: PathBuf,
+        output_path: PathBuf,
+        format: CaptureFormat,
+    },
+    PcmFile(SharedPcmWriter),
     StdoutPcm,
 }
 
@@ -285,41 +295,72 @@ fn prepare_capture_sink(
     channels: u16,
 ) -> Result<StreamingCaptureSink, AudioError> {
     match &request.target {
-        CaptureTarget::File(path) => {
-            if !matches!(request.format, CaptureFormat::Wav) {
-                return Err(AudioError::Message(
-                    "native backend currently supports file output in WAV format only".to_string(),
-                ));
+        CaptureTarget::File(path) => match request.format {
+            CaptureFormat::Wav => {
+                let writer = create_wav_writer(path, sample_rate, channels)?;
+                Ok(StreamingCaptureSink::Wav(Arc::new(Mutex::new(Some(
+                    writer,
+                )))))
             }
-
-            let spec = hound::WavSpec {
-                channels,
-                sample_rate,
-                bits_per_sample: 16,
-                sample_format: hound::SampleFormat::Int,
-            };
-            let writer = hound::WavWriter::create(path, spec)
-                .map_err(|e| AudioError::Message(format!("failed to create wav writer: {e}")))?;
-            Ok(StreamingCaptureSink::Wav(Arc::new(Mutex::new(Some(
-                writer,
-            )))))
-        }
+            CaptureFormat::Flac => {
+                let temp_path = temp_wav_path(path);
+                let writer = create_wav_writer(&temp_path, sample_rate, channels)?;
+                Ok(StreamingCaptureSink::TranscodedWav {
+                    writer: Arc::new(Mutex::new(Some(writer))),
+                    temp_path,
+                    output_path: path.clone(),
+                    format: CaptureFormat::Flac,
+                })
+            }
+            CaptureFormat::PcmS16Le => {
+                let file = File::create(path)
+                    .map_err(|e| AudioError::Message(format!("failed to create pcm file: {e}")))?;
+                Ok(StreamingCaptureSink::PcmFile(Arc::new(Mutex::new(
+                    BufWriter::new(file),
+                ))))
+            }
+        },
         CaptureTarget::StdoutPcm => Ok(StreamingCaptureSink::StdoutPcm),
     }
+}
+
+fn create_wav_writer(
+    path: &Path,
+    sample_rate: u32,
+    channels: u16,
+) -> Result<hound::WavWriter<BufWriter<File>>, AudioError> {
+    let spec = hound::WavSpec {
+        channels,
+        sample_rate,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    hound::WavWriter::create(path, spec)
+        .map_err(|e| AudioError::Message(format!("failed to create wav writer: {e}")))
 }
 
 fn finalize_capture_sink(sink: &StreamingCaptureSink) -> Result<(), AudioError> {
     match sink {
         StreamingCaptureSink::Wav(writer) => {
-            let writer = writer
+            finalize_wav_writer(writer)?;
+        }
+        StreamingCaptureSink::TranscodedWav {
+            writer,
+            temp_path,
+            output_path,
+            format,
+        } => {
+            finalize_wav_writer(writer)?;
+            let transcode_result = transcode_wav(temp_path, output_path, *format);
+            let _ = std::fs::remove_file(temp_path);
+            transcode_result?;
+        }
+        StreamingCaptureSink::PcmFile(writer) => {
+            writer
                 .lock()
-                .map_err(|_| AudioError::Message("failed to lock wav writer".to_string()))?
-                .take();
-            if let Some(writer) = writer {
-                writer.finalize().map_err(|e| {
-                    AudioError::Message(format!("failed to finalize wav file: {e}"))
-                })?;
-            }
+                .map_err(|_| AudioError::Message("failed to lock pcm writer".to_string()))?
+                .flush()
+                .map_err(|e| AudioError::Message(format!("failed to flush pcm file: {e}")))?;
         }
         StreamingCaptureSink::StdoutPcm => {
             std::io::stdout()
@@ -327,6 +368,19 @@ fn finalize_capture_sink(sink: &StreamingCaptureSink) -> Result<(), AudioError> 
                 .flush()
                 .map_err(|e| AudioError::Message(format!("stdout flush failed: {e}")))?;
         }
+    }
+    Ok(())
+}
+
+fn finalize_wav_writer(writer: &SharedWavWriter) -> Result<(), AudioError> {
+    let writer = writer
+        .lock()
+        .map_err(|_| AudioError::Message("failed to lock wav writer".to_string()))?
+        .take();
+    if let Some(writer) = writer {
+        writer
+            .finalize()
+            .map_err(|e| AudioError::Message(format!("failed to finalize wav file: {e}")))?;
     }
     Ok(())
 }
@@ -392,6 +446,8 @@ fn write_chunk<I>(
 
     let write_result = match sink {
         StreamingCaptureSink::Wav(writer) => write_wav_chunk(samples, writer),
+        StreamingCaptureSink::TranscodedWav { writer, .. } => write_wav_chunk(samples, writer),
+        StreamingCaptureSink::PcmFile(writer) => write_pcm_file_chunk(samples, writer),
         StreamingCaptureSink::StdoutPcm => write_stdout_pcm_chunk(samples),
     };
 
@@ -424,6 +480,20 @@ where
     Ok(())
 }
 
+fn write_pcm_file_chunk<I>(samples: I, writer: &SharedPcmWriter) -> Result<(), String>
+where
+    I: IntoIterator<Item = f32>,
+{
+    let mut out = writer
+        .lock()
+        .map_err(|_| "failed to lock pcm writer".to_string())?;
+    for sample in samples {
+        out.write_all(&f32_to_i16(sample).to_le_bytes())
+            .map_err(|e| format!("failed to write pcm sample: {e}"))?;
+    }
+    Ok(())
+}
+
 fn write_stdout_pcm_chunk<I>(samples: I) -> Result<(), String>
 where
     I: IntoIterator<Item = f32>,
@@ -434,6 +504,57 @@ where
             .map_err(|e| format!("stdout write failed: {e}"))?;
     }
     Ok(())
+}
+
+fn transcode_wav(
+    temp_path: &Path,
+    output_path: &Path,
+    format: CaptureFormat,
+) -> Result<(), AudioError> {
+    let output_format = match format {
+        CaptureFormat::Flac => "flac",
+        CaptureFormat::Wav | CaptureFormat::PcmS16Le => {
+            return Err(AudioError::Message(
+                "internal error: unsupported transcode target".to_string(),
+            ));
+        }
+    };
+
+    let output = Command::new("ffmpeg")
+        .arg("-y")
+        .arg("-i")
+        .arg(temp_path)
+        .arg("-f")
+        .arg(output_format)
+        .arg(output_path)
+        .output()
+        .map_err(|err| {
+            AudioError::Message(format!(
+                "failed to start ffmpeg audio transcode; install ffmpeg or set PATH correctly: {err}"
+            ))
+        })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(AudioError::Message(if stderr.is_empty() {
+            format!(
+                "ffmpeg audio transcode exited with status {}",
+                output.status
+            )
+        } else {
+            stderr
+        }));
+    }
+
+    Ok(())
+}
+
+fn temp_wav_path(path: &Path) -> PathBuf {
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("capture");
+    path.with_file_name(format!("{file_name}.lyricwave-tmp.wav"))
 }
 
 fn has_stream_error(stream_error: &SharedStreamError) -> bool {

@@ -72,6 +72,8 @@ lyricwave capture apps-list
 
 ```bash
 lyricwave capture system --out system.wav --seconds 10
+lyricwave capture system --out system.flac --format flac --seconds 10
+lyricwave capture system --out system.pcm --format pcm-s16-le --seconds 10
 ```
 
 ### 5.2 Manual stop capture
@@ -89,6 +91,7 @@ Stop by pressing `Enter` or `Ctrl+C`.
 --channels <N>
 --input-device <HINT>
 --no-prefer-loopback
+--format <wav|flac|pcm-s16-le>
 --stdout
 ```
 

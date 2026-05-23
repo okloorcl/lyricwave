@@ -85,6 +85,7 @@ cargo build --workspace --release
 ```bash
 # 系统声音
 lyricwave capture system --out system.wav --seconds 10
+lyricwave capture system --out system.flac --format flac --seconds 10
 
 # 单应用声音
 lyricwave capture app --out chrome.wav --name "Google Chrome" --seconds 10

@@ -71,7 +71,7 @@ cargo build --workspace --release
 ### Audio
 - device list + capability inspect
 - auto input selection strategy: `hint > loopback > default > first`
-- system capture to WAV / stdout PCM
+- system capture to WAV, FLAC, raw PCM, or stdout PCM
 - app capture (single or multiple selectors)
 - split capture to independent per-process WAV files
 - optional merged mix output from split files
@@ -121,6 +121,7 @@ Examples:
 ```bash
 # system audio
 lyricwave capture system --out system.wav --seconds 10
+lyricwave capture system --out system.flac --format flac --seconds 10
 
 # single app audio
 lyricwave capture app --out chrome.wav --name "Google Chrome" --seconds 10

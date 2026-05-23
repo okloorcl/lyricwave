@@ -509,6 +509,8 @@ pub enum RecordCommands {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum FileFormatArg {
     Wav,
+    Flac,
+    PcmS16Le,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -550,6 +552,8 @@ impl From<FileFormatArg> for CaptureFormat {
     fn from(value: FileFormatArg) -> Self {
         match value {
             FileFormatArg::Wav => CaptureFormat::Wav,
+            FileFormatArg::Flac => CaptureFormat::Flac,
+            FileFormatArg::PcmS16Le => CaptureFormat::PcmS16Le,
         }
     }
 }
