@@ -6,6 +6,7 @@ pub mod devices;
 pub mod lyrics;
 pub mod music;
 pub mod pipeline;
+pub mod plugin;
 pub mod providers;
 pub mod record;
 pub mod schedule;

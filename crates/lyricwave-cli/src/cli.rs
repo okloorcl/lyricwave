@@ -52,6 +52,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: ProviderCommands,
     },
+    /// Discover and run Lyricwave plugins
+    Plugin {
+        #[command(subcommand)]
+        command: PluginCommands,
+    },
     /// Inspect audio devices and backend capability
     Devices {
         #[command(subcommand)]
@@ -154,6 +159,29 @@ pub enum AudioCommands {
 pub enum ProviderCommands {
     /// List provider catalog and setup requirements
     List,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PluginCommands {
+    /// List plugins from default directories and --plugin-dir values.
+    List {
+        /// Extra plugin directory or manifest path. Repeatable.
+        #[arg(long)]
+        plugin_dir: Vec<PathBuf>,
+    },
+    /// Run a plugin command.
+    Run {
+        /// Extra plugin directory or manifest path. Repeatable.
+        #[arg(long)]
+        plugin_dir: Vec<PathBuf>,
+        /// Plugin id from lyricwave-plugin.toml.
+        plugin: String,
+        /// Command id from lyricwave-plugin.toml.
+        command: String,
+        /// Extra arguments appended after manifest args.
+        #[arg(trailing_var_arg = true)]
+        args: Vec<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

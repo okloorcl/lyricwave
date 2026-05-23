@@ -9,8 +9,8 @@ use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
-    LyricsCommands, MusicCommands, PipelineCommands, ProviderCommands, RecordCommands,
-    ScheduleCommands, ServerCommands, VisualCommands,
+    LyricsCommands, MusicCommands, PipelineCommands, PluginCommands, ProviderCommands,
+    RecordCommands, ScheduleCommands, ServerCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -70,6 +70,15 @@ fn run() -> Result<()> {
         },
         Commands::Providers { command } => match command {
             ProviderCommands::List => commands::providers::list(),
+        },
+        Commands::Plugin { command } => match command {
+            PluginCommands::List { plugin_dir } => commands::plugin::list(plugin_dir)?,
+            PluginCommands::Run {
+                plugin_dir,
+                plugin,
+                command,
+                args,
+            } => commands::plugin::run(plugin_dir, plugin, command, args)?,
         },
         Commands::Devices { command } => {
             let backend = build_backend(&cli.audio_backend)?;
