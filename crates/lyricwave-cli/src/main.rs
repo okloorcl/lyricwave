@@ -9,8 +9,8 @@ use lyricwave_core::audio::build_audio_backend;
 
 use crate::cli::{
     AudioCommands, BackendCommands, CaptureCommands, Cli, Commands, DaemonCommands, DeviceCommands,
-    LyricsCommands, PipelineCommands, ProviderCommands, RecordCommands, ServerCommands,
-    VisualCommands,
+    LyricsCommands, MusicCommands, PipelineCommands, ProviderCommands, RecordCommands,
+    ServerCommands, VisualCommands,
 };
 use crate::config::ResolvedConfig;
 
@@ -289,6 +289,14 @@ fn run() -> Result<()> {
                 out_lrc,
                 pretty,
             } => commands::lyrics::get(id, out_lrc, pretty)?,
+        },
+        Commands::Music { command } => match command {
+            MusicCommands::Identify {
+                audio,
+                api_key,
+                fpcalc_bin,
+                pretty,
+            } => commands::music::identify(audio, api_key, fpcalc_bin, pretty)?,
         },
         Commands::Daemon { command } => match command {
             DaemonCommands::Run {

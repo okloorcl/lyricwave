@@ -72,6 +72,11 @@ pub enum Commands {
         #[command(subcommand)]
         command: LyricsCommands,
     },
+    /// Identify music recordings from audio fingerprints
+    Music {
+        #[command(subcommand)]
+        command: MusicCommands,
+    },
     /// Emit daemon events as JSON lines for overlays
     Daemon {
         #[command(subcommand)]
@@ -392,6 +397,23 @@ pub enum LyricsCommands {
         /// Optional path to save synced lyrics as .lrc.
         #[arg(long)]
         out_lrc: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        pretty: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum MusicCommands {
+    /// Identify a song using fpcalc + AcoustID.
+    Identify {
+        #[arg(long)]
+        audio: PathBuf,
+        /// AcoustID application API key. Defaults to ACOUSTID_API_KEY.
+        #[arg(long)]
+        api_key: Option<String>,
+        /// Path to fpcalc binary from Chromaprint.
+        #[arg(long, default_value = "fpcalc")]
+        fpcalc_bin: String,
         #[arg(long, default_value_t = false)]
         pretty: bool,
     },

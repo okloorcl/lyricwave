@@ -99,6 +99,10 @@ cargo build --workspace --release
 - LRCLIB search and fetch commands
 - save synchronized lyrics as `.lrc`
 
+### Music Recognition
+- `fpcalc` + AcoustID lookup
+- returns AcoustID score and MusicBrainz recording/release-group metadata
+
 ### Visual
 - visual backend registry and platform routing (`visual` module)
 - display discovery command (`visual displays`)
@@ -288,6 +292,13 @@ curl -X POST http://127.0.0.1:8787/asr-file \
 lyricwave lyrics search --query "still alive portal" --pretty
 lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
+```
+
+## Music Recognition
+
+```bash
+# Requires Chromaprint fpcalc and an AcoustID application API key
+ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
 ```
 
 ## CI And Release

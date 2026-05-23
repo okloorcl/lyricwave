@@ -244,6 +244,13 @@ lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 ```
 
+## 音乐识别
+
+```bash
+# 需要安装 Chromaprint fpcalc，并准备 AcoustID application API key
+ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
+```
+
 ## CI 与发版
 
 - CI 工作流：`.github/workflows/ci.yml`

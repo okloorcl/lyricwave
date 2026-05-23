@@ -323,3 +323,10 @@ lyricwave lyrics search --track-name "Still Alive" --artist-name "Ellen McLain"
 lyricwave lyrics search --query "still alive portal" --include-lyrics
 lyricwave lyrics get --id 195 --out-lrc still-alive.lrc --pretty
 ```
+
+## 15. Music Recognition
+
+```bash
+ACOUSTID_API_KEY=... lyricwave music identify --audio captured.wav --pretty
+lyricwave music identify --audio captured.wav --api-key "$ACOUSTID_API_KEY" --fpcalc-bin fpcalc
+```

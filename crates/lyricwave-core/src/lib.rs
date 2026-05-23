@@ -3,6 +3,7 @@ pub mod audio_metadata;
 pub mod audio_processing;
 pub mod composition;
 pub mod lyrics;
+pub mod music;
 pub mod mux;
 pub mod pipeline;
 pub mod service;
