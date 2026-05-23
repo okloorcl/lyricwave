@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use crate::pipeline::{AsrEngine, AsrFileEngine, Translator};
 
+use super::deepgram_file_asr::DeepgramFileAsrProvider;
 use super::deepl_translator::DeepLTranslatorProvider;
 use super::libretranslate_translator::LibreTranslateProvider;
 use super::mock_asr::MockAsrProvider;
@@ -19,6 +20,9 @@ pub struct FileAsrBuildContext {
     pub openai_api_key: Option<String>,
     pub openai_base_url: Option<String>,
     pub openai_model: String,
+    pub deepgram_api_key: Option<String>,
+    pub deepgram_base_url: Option<String>,
+    pub deepgram_model: String,
 }
 
 impl FileAsrBuildContext {
@@ -37,6 +41,11 @@ impl FileAsrBuildContext {
             openai_model: env::var("OPENAI_TRANSCRIBE_MODEL")
                 .ok()
                 .unwrap_or_else(|| openai_model.to_string()),
+            deepgram_api_key: env::var("DEEPGRAM_API_KEY").ok(),
+            deepgram_base_url: env::var("DEEPGRAM_BASE_URL").ok(),
+            deepgram_model: env::var("DEEPGRAM_MODEL")
+                .ok()
+                .unwrap_or_else(|| "nova-3".to_string()),
         }
     }
 }
@@ -90,7 +99,7 @@ pub fn asr_file_providers() -> Vec<ProviderDescriptor> {
             capability: "audio-file->text",
             mode: ProviderMode::OnlineApi,
             requires_setup: true,
-            note: "Planned provider (API key based).",
+            note: "Deepgram prerecorded speech-to-text API (requires DEEPGRAM_API_KEY).",
         },
     ]
 }
@@ -190,6 +199,19 @@ pub fn build_file_asr(
                 api_key,
                 base_url,
                 model: ctx.openai_model,
+            }))
+        }
+        "deepgram" => {
+            let api_key = ctx
+                .deepgram_api_key
+                .ok_or_else(|| "missing DEEPGRAM_API_KEY for deepgram provider".to_string())?;
+            let base_url = ctx
+                .deepgram_base_url
+                .unwrap_or_else(|| "https://api.deepgram.com".to_string());
+            Ok(Box::new(DeepgramFileAsrProvider {
+                api_key,
+                base_url,
+                model: ctx.deepgram_model,
             }))
         }
         _ => Err(format!("unknown file ASR provider: {provider_id}")),

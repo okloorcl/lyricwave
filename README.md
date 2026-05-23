@@ -80,6 +80,7 @@ cargo build --workspace --release
 - pluggable provider registry
 - offline VibeVoice file ASR integration (external repo)
 - OpenAI file ASR integration (`OPENAI_API_KEY`, default model `whisper-1`)
+- Deepgram file ASR integration (`DEEPGRAM_API_KEY`, default model `nova-3`)
 - translators: `mock`, `passthrough`, `deepl`, `libretranslate`
 - subtitle/lyrics export: SRT, VTT, LRC
 - one-shot pipeline command (`pipeline run-once`)
@@ -176,6 +177,7 @@ Common scenarios:
 Prerequisites:
 - VibeVoice: prepare local repo path and Python runtime
 - OpenAI: set `OPENAI_API_KEY`; optionally set `OPENAI_BASE_URL` or `OPENAI_TRANSCRIBE_MODEL`
+- Deepgram: set `DEEPGRAM_API_KEY`; optionally set `DEEPGRAM_BASE_URL` or `DEEPGRAM_MODEL`
 - set provider options (`--asr-provider`, `--vibevoice-dir`, `--model-path`, `--openai-model`)
 
 Examples:
@@ -194,6 +196,11 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --subtitle-out /tmp/audio.srt \
   --subtitle-format srt \
   --subtitle-text both
+
+# Deepgram ASR
+DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider deepgram
 
 # capture system audio -> ASR -> translation (one-shot)
 lyricwave pipeline run-once \

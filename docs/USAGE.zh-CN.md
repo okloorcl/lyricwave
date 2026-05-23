@@ -179,6 +179,10 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
   --subtitle-out /tmp/audio.vtt \
   --subtitle-format vtt \
   --subtitle-text both
+
+DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider deepgram
 ```
 
 ## 9. Daemon 命令
