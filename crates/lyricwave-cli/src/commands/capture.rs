@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use lyricwave_core::audio::{
@@ -76,6 +78,11 @@ pub fn app(
     pids: Vec<u32>,
     names: Vec<String>,
 ) -> Result<CaptureReport> {
+    let capture_out = if matches!(format, CaptureFormat::Wav) {
+        out.clone()
+    } else {
+        temp_wav_path(&out)
+    };
     let mut selectors = Vec::new();
     selectors.extend(pids.into_iter().map(ProcessSelector::Pid));
     selectors.extend(names.into_iter().map(ProcessSelector::NameContains));
@@ -109,17 +116,22 @@ pub fn app(
 
     let request = CaptureRequest {
         scope: CaptureScope::Processes(selectors),
-        target: CaptureTarget::File(out),
+        target: CaptureTarget::File(capture_out.clone()),
         duration_secs: seconds,
         sample_rate,
         channels,
-        format,
+        format: CaptureFormat::Wav,
         input_device_hint: None,
         prefer_loopback: false,
         stop_flag,
     };
 
-    Ok(backend.capture_blocking(&request)?)
+    let report = backend.capture_blocking(&request)?;
+    if !matches!(format, CaptureFormat::Wav) {
+        transcode_wav_file(&capture_out, &out, format)?;
+        let _ = std::fs::remove_file(&capture_out);
+    }
+    Ok(report)
 }
 
 pub fn apps_list(backend: &dyn AudioBackend) -> Result<()> {
@@ -148,12 +160,6 @@ pub fn apps_split(
     all_active: bool,
     mix_out: Option<PathBuf>,
 ) -> Result<()> {
-    if !matches!(format, CaptureFormat::Wav) {
-        return Err(anyhow::anyhow!(
-            "apps-split currently supports WAV format only"
-        ));
-    }
-
     std::fs::create_dir_all(&out_dir)?;
     let active = backend.list_active_audio_processes()?;
     let selected = select_processes(&active, pids, names, all_active)?;
@@ -165,20 +171,36 @@ pub fn apps_split(
     }
 
     let mut split_files = Vec::new();
+    let mut temp_files = Vec::new();
     for (pid, name) in selected {
-        let file_name = format!("{}-{}.wav", sanitize_name(&name), pid);
+        let file_name = format!(
+            "{}-{}.{}",
+            sanitize_name(&name),
+            pid,
+            format_extension(format)
+        );
         let file_path = out_dir.join(file_name);
+        let capture_path = if matches!(format, CaptureFormat::Wav) {
+            file_path.clone()
+        } else {
+            let temp_path = temp_wav_path(&file_path);
+            temp_files.push(temp_path.clone());
+            temp_path
+        };
 
         let report = app(
             backend,
-            file_path.clone(),
+            capture_path.clone(),
             Some(seconds),
             sample_rate,
             channels,
-            format,
+            CaptureFormat::Wav,
             vec![pid],
             vec![],
         )?;
+        if !matches!(format, CaptureFormat::Wav) {
+            transcode_wav_file(&capture_path, &file_path, format)?;
+        }
         println!(
             "- saved {} ({} samples @ {}Hz {}ch)",
             file_path.display(),
@@ -186,12 +208,15 @@ pub fn apps_split(
             report.sample_rate,
             report.channels
         );
-        split_files.push(file_path);
+        split_files.push(capture_path);
     }
 
     if let Some(mix_path) = mix_out {
         mix_wav_files(&split_files, &mix_path)?;
         println!("- mixed file {}", mix_path.display());
+    }
+    for path in temp_files {
+        let _ = std::fs::remove_file(path);
     }
 
     Ok(())
@@ -293,4 +318,65 @@ fn mix_wav_files(inputs: &[PathBuf], out: &Path) -> Result<()> {
     }
     writer.finalize()?;
     Ok(())
+}
+
+fn transcode_wav_file(input: &Path, out: &Path, format: CaptureFormat) -> Result<()> {
+    let mut command = Command::new("ffmpeg");
+    command.arg("-y").arg("-i").arg(input);
+    match format {
+        CaptureFormat::Wav => return Ok(()),
+        CaptureFormat::Flac => {
+            command.args(["-f", "flac"]);
+        }
+        CaptureFormat::PcmS16Le => {
+            command.args(["-f", "s16le", "-acodec", "pcm_s16le"]);
+        }
+    }
+    let output = command.arg(out).output().map_err(|err| {
+        anyhow::anyhow!("failed to start ffmpeg audio transcode; install ffmpeg first: {err}")
+    })?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(anyhow::anyhow!(if stderr.is_empty() {
+            format!(
+                "ffmpeg audio transcode exited with status {}",
+                output.status
+            )
+        } else {
+            stderr
+        }));
+    }
+    Ok(())
+}
+
+fn format_extension(format: CaptureFormat) -> &'static str {
+    match format {
+        CaptureFormat::Wav => "wav",
+        CaptureFormat::Flac => "flac",
+        CaptureFormat::PcmS16Le => "pcm",
+    }
+}
+
+fn temp_wav_path(path: &Path) -> PathBuf {
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("capture");
+    path.with_file_name(format!("{file_name}.{ms}.lyricwave-tmp.wav"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_extensions_match_capture_formats() {
+        assert_eq!(format_extension(CaptureFormat::Wav), "wav");
+        assert_eq!(format_extension(CaptureFormat::Flac), "flac");
+        assert_eq!(format_extension(CaptureFormat::PcmS16Le), "pcm");
+    }
 }

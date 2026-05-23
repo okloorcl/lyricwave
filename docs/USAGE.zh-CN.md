@@ -122,10 +122,11 @@ lyricwave audio tag \
 
 ## 6. 按应用录制（混合输出）
 
-将一个或多个应用录到同一个 WAV 文件。
+将一个或多个应用录到同一个音频文件。
 
 ```bash
 lyricwave capture app --out app.wav --name "Google Chrome" --seconds 10
+lyricwave capture app --out app.flac --format flac --name "Google Chrome" --seconds 10
 lyricwave capture app --out apps.wav --name "Google Chrome" --name "Music" --seconds 10
 lyricwave capture app --out app.wav --pid 12345 --seconds 10
 ```
@@ -139,11 +140,12 @@ lyricwave capture app --out app.wav --pid 12345 --seconds 10
 --name <TEXT>      # 可重复，大小写不敏感的包含匹配
 --sample-rate <HZ>
 --channels <N>
+--format <wav|flac|pcm-s16-le>
 ```
 
 ## 7. 多应用拆分录制（独立文件）
 
-把每个目标应用分别导出为独立 WAV 文件。
+把每个目标应用分别导出为独立音频文件。非 WAV 格式会先录制临时 WAV，再通过 ffmpeg 转码。
 
 ```bash
 lyricwave capture apps-split \
@@ -160,6 +162,7 @@ lyricwave capture apps-split \
   --out-dir /tmp/lyricwave-split \
   --seconds 10 \
   --all-active \
+  --format flac \
   --mix-out /tmp/lyricwave-mix.wav
 ```
 
@@ -174,6 +177,7 @@ lyricwave capture apps-split \
 --mix-out <FILE>
 --sample-rate <HZ>
 --channels <N>
+--format <wav|flac|pcm-s16-le>
 ```
 
 ## 8. Pipeline 命令

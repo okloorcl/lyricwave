@@ -12,7 +12,7 @@
 Cross-platform audio capture CLI for:
 - system mix capture
 - per-app capture (single/multiple)
-- split per-app WAV export
+- split per-app audio export (WAV/FLAC/raw PCM)
 - ASR + translation pipeline integration
 
 Language:
@@ -64,7 +64,7 @@ cargo build --workspace --release
 | System mix capture (`capture system`) | Yes (loopback input/device required) | Yes (loopback/monitor input may be required) | Yes |
 | Per-app capture (`capture app`) | Yes (ScreenCaptureKit, requires Screen Recording permission) | Yes (PulseAudio/PipeWire) | Yes (WASAPI process loopback) |
 | Active app discovery (`capture apps-list`) | Yes (capture candidates from ScreenCaptureKit) | Yes (active sink-input processes) | Yes (active WASAPI session processes) |
-| Split per-app WAV (`capture apps-split`) | Yes | Yes | Yes |
+| Split per-app audio (`capture apps-split`) | Yes | Yes | Yes |
 
 ## Feature Snapshot
 
@@ -132,7 +132,7 @@ Use this when you only need sound (system mix, single app, multi-app mix, or per
 Common scenarios:
 - game/system sound recording
 - browser/music app recording
-- collect each app into independent WAV files
+- collect each app into independent audio files
 
 Prerequisites:
 - macOS app capture: grant Screen Recording permission for terminal host app
@@ -147,6 +147,7 @@ lyricwave capture system --out system.flac --format flac --seconds 10
 
 # single app audio
 lyricwave capture app --out chrome.wav --name "Google Chrome" --seconds 10
+lyricwave capture app --out chrome.flac --format flac --name "Google Chrome" --seconds 10
 
 # multi-app mixed audio
 lyricwave capture app --out mixed.wav --name "Google Chrome" --name "Music" --seconds 10
@@ -156,6 +157,7 @@ lyricwave capture apps-split \
   --out-dir /tmp/audio-split \
   --seconds 10 \
   --all-active \
+  --format flac \
   --mix-out /tmp/audio-mix.wav
 
 # prepare recorded audio for ASR

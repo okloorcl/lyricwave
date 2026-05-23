@@ -281,7 +281,7 @@ pub enum CaptureCommands {
     },
     /// Capture audio from selected app processes (macOS ScreenCaptureKit or Linux Pulse/PipeWire).
     App {
-        /// Output wav file path.
+        /// Output audio file path.
         #[arg(long)]
         out: PathBuf,
 
@@ -313,7 +313,7 @@ pub enum CaptureCommands {
     AppsList,
     /// Capture multiple app processes into independent files, with optional mixed output.
     AppsSplit {
-        /// Directory for per-process wav files.
+        /// Directory for per-process audio files.
         #[arg(long)]
         out_dir: PathBuf,
         /// Capture duration in seconds.

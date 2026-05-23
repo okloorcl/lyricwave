@@ -122,10 +122,11 @@ lyricwave audio tag \
 
 ## 6. App Capture (Mixed Output)
 
-Capture one or more selected apps into one WAV output.
+Capture one or more selected apps into one audio output.
 
 ```bash
 lyricwave capture app --out app.wav --name "Google Chrome" --seconds 10
+lyricwave capture app --out app.flac --format flac --name "Google Chrome" --seconds 10
 lyricwave capture app --out apps.wav --name "Google Chrome" --name "Music" --seconds 10
 lyricwave capture app --out app.wav --pid 12345 --seconds 10
 ```
@@ -139,11 +140,12 @@ Key options:
 --name <TEXT>      # repeatable, case-insensitive contains match
 --sample-rate <HZ>
 --channels <N>
+--format <wav|flac|pcm-s16-le>
 ```
 
 ## 7. App Split Capture (Independent Files)
 
-Export one WAV file per selected process.
+Export one audio file per selected process. Non-WAV formats are recorded as temporary WAV and transcoded with ffmpeg.
 
 ```bash
 lyricwave capture apps-split \
@@ -160,6 +162,7 @@ lyricwave capture apps-split \
   --out-dir /tmp/lyricwave-split \
   --seconds 10 \
   --all-active \
+  --format flac \
   --mix-out /tmp/lyricwave-mix.wav
 ```
 
@@ -174,6 +177,7 @@ Key options:
 --mix-out <FILE>
 --sample-rate <HZ>
 --channels <N>
+--format <wav|flac|pcm-s16-le>
 ```
 
 ## 8. Pipeline Commands

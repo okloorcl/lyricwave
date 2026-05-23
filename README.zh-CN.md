@@ -12,7 +12,7 @@
 一个跨平台音频采集 CLI，支持：
 - 系统混音录制
 - 按应用录制（单个/多个）
-- 多应用拆分导出（每个应用独立 WAV）
+- 多应用拆分导出（每个应用独立音频文件，支持 WAV/FLAC/raw PCM）
 - ASR 与翻译流水线集成
 
 语言版本：
@@ -74,7 +74,7 @@ cargo build --workspace --release
 常见场景：
 - 游戏/系统声音录制
 - 浏览器/音乐播放器录制
-- 每个应用分别导出独立 WAV
+- 每个应用分别导出独立音频文件
 
 前置配置：
 - macOS 按应用录制需要给终端宿主授权“屏幕录制”
@@ -89,6 +89,7 @@ lyricwave capture system --out system.flac --format flac --seconds 10
 
 # 单应用声音
 lyricwave capture app --out chrome.wav --name "Google Chrome" --seconds 10
+lyricwave capture app --out chrome.flac --format flac --name "Google Chrome" --seconds 10
 
 # 多应用混合声音
 lyricwave capture app --out mixed.wav --name "Google Chrome" --name "Music" --seconds 10
@@ -98,6 +99,7 @@ lyricwave capture apps-split \
   --out-dir /tmp/audio-split \
   --seconds 10 \
   --all-active \
+  --format flac \
   --mix-out /tmp/audio-mix.wav
 
 # ASR 前音频整理：去首尾静音 + 峰值归一化
