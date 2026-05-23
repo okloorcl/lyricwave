@@ -213,6 +213,10 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
 DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider deepgram
+
+GROQ_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider groq
 ```
 
 ## 9. Daemon 命令

@@ -158,6 +158,7 @@ lyricwave visual apps-split --out-dir /tmp/visual-split --seconds 10 --all-activ
 - VibeVoice：准备本地仓库目录和 Python 运行环境
 - OpenAI：设置 `OPENAI_API_KEY`，可选设置 `OPENAI_BASE_URL` 或 `OPENAI_TRANSCRIBE_MODEL`
 - Deepgram：设置 `DEEPGRAM_API_KEY`，可选设置 `DEEPGRAM_BASE_URL` 或 `DEEPGRAM_MODEL`
+- Groq：设置 `GROQ_API_KEY`，可选设置 `GROQ_BASE_URL` 或 `GROQ_MODEL`
 - 配置 provider 参数（`--asr-provider`、`--vibevoice-dir`、`--model-path`、`--openai-model`）
 
 示例：
@@ -181,6 +182,11 @@ OPENAI_API_KEY=... lyricwave pipeline asr-file \
 DEEPGRAM_API_KEY=... lyricwave pipeline asr-file \
   --audio /path/audio.wav \
   --asr-provider deepgram
+
+# Groq ASR
+GROQ_API_KEY=... lyricwave pipeline asr-file \
+  --audio /path/audio.wav \
+  --asr-provider groq
 
 # 录制系统声音 -> ASR -> 翻译（一条命令）
 lyricwave pipeline run-once \

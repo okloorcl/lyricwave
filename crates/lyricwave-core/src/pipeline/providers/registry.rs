@@ -23,6 +23,9 @@ pub struct FileAsrBuildContext {
     pub deepgram_api_key: Option<String>,
     pub deepgram_base_url: Option<String>,
     pub deepgram_model: String,
+    pub groq_api_key: Option<String>,
+    pub groq_base_url: Option<String>,
+    pub groq_model: String,
 }
 
 impl FileAsrBuildContext {
@@ -46,6 +49,11 @@ impl FileAsrBuildContext {
             deepgram_model: env::var("DEEPGRAM_MODEL")
                 .ok()
                 .unwrap_or_else(|| "nova-3".to_string()),
+            groq_api_key: env::var("GROQ_API_KEY").ok(),
+            groq_base_url: env::var("GROQ_BASE_URL").ok(),
+            groq_model: env::var("GROQ_MODEL")
+                .ok()
+                .unwrap_or_else(|| "whisper-large-v3-turbo".to_string()),
         }
     }
 }
@@ -100,6 +108,13 @@ pub fn asr_file_providers() -> Vec<ProviderDescriptor> {
             mode: ProviderMode::OnlineApi,
             requires_setup: true,
             note: "Deepgram prerecorded speech-to-text API (requires DEEPGRAM_API_KEY).",
+        },
+        ProviderDescriptor {
+            id: "groq",
+            capability: "audio-file->text",
+            mode: ProviderMode::OnlineApi,
+            requires_setup: true,
+            note: "Groq OpenAI-compatible speech-to-text API (requires GROQ_API_KEY).",
         },
     ]
 }
@@ -212,6 +227,19 @@ pub fn build_file_asr(
                 api_key,
                 base_url,
                 model: ctx.deepgram_model,
+            }))
+        }
+        "groq" => {
+            let api_key = ctx
+                .groq_api_key
+                .ok_or_else(|| "missing GROQ_API_KEY for groq provider".to_string())?;
+            let base_url = ctx
+                .groq_base_url
+                .unwrap_or_else(|| "https://api.groq.com/openai".to_string());
+            Ok(Box::new(OpenAiFileAsrProvider {
+                api_key,
+                base_url,
+                model: ctx.groq_model,
             }))
         }
         _ => Err(format!("unknown file ASR provider: {provider_id}")),
